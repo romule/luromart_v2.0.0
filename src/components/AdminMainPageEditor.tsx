@@ -9,7 +9,6 @@ import {
   Loader2,
   ImageIcon,
   CheckCircle2,
-  AlertTriangle,
   ExternalLink,
   ChevronDown,
   Search,
@@ -98,7 +97,6 @@ function AdminMainPageEditorInner({
   const [isPreparing, setIsPreparing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Sync if server props refresh
   useEffect(() => {
     setTitle(initialContent.title);
     setSubtitle(initialContent.subtitle);
@@ -143,6 +141,9 @@ function AdminMainPageEditorInner({
         maxDimension: 2880,
         quality: 0.9,
         recommendedMinWidth: 1920,
+        minWidth: 1600,
+        minHeight: 900,
+        requireLandscape: true,
       });
       if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
       const nextPreview = URL.createObjectURL(prepared.file);
@@ -240,7 +241,6 @@ function AdminMainPageEditorInner({
       });
 
       if (result?.error) {
-        // Roll back newly uploaded storage file if DB save failed
         if (uploadedNewPath) {
           await supabase.storage.from("site-media").remove([uploadedNewPath]);
         }
@@ -515,8 +515,8 @@ function AdminMainPageEditorInner({
               handleFilePicked(e.dataTransfer.files?.[0]);
             }}
             {...bindInfo({
-              title: "High-Res Artwork Upload",
-              text: "Upload your original high-res photo (2000px+ wide recommended). Auto-optimizes to crisp 2K/Retina WebP without losing brushwork.",
+              title: "High-Res Landscape Artwork",
+              text: "Only wide, high-resolution photos (at least 1600 × 900px) are accepted for the homepage so brushwork stays razor-sharp.",
               tone: "info",
             })}
           >
@@ -543,12 +543,11 @@ function AdminMainPageEditorInner({
               <div>
                 <p className="text-sm font-bold text-foreground">
                   {isPreparing
-                    ? "Optimizing for Retina display..."
-                    : "Click or drop a high-res photo"}
+                    ? "Checking & optimizing for Retina..."
+                    : "Click or drop a wide high-res photo"}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  JPG, PNG, WebP, or AVIF • Auto-optimized up to 2880px (2K/3K
-                  Retina)
+                  Landscape only • Min 1600 × 900px • Auto-optimized to WebP
                 </p>
               </div>
             </button>
@@ -556,33 +555,19 @@ function AdminMainPageEditorInner({
 
           {/* RESOLUTION & QUALITY FEEDBACK BADGE */}
           {preparedImage && (
-            <div
-              className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
-                preparedImage.qualityTier === "low"
-                  ? "bg-amber-500/10 border-amber-500/35 text-amber-800 dark:text-amber-300"
-                  : "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
-              }`}
-            >
-              {preparedImage.qualityTier === "low" ? (
-                <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-              ) : (
-                <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
-              )}
+            <div className="p-3 rounded-xl border text-xs flex items-start gap-2.5 bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
+              <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
               <div className="space-y-0.5">
                 <p className="font-bold">
                   {preparedImage.qualityTier === "retina"
                     ? "2K / Retina Ready"
-                    : preparedImage.qualityTier === "hd"
-                      ? "HD Quality (Good)"
-                      : "Low Resolution Warning"}
+                    : "HD Quality"}
                   {" — "}
                   {preparedImage.width} × {preparedImage.height}px (
                   {preparedImage.sizeKb} KB WebP)
                 </p>
                 <p className="opacity-85">
-                  {preparedImage.qualityTier === "low"
-                    ? "This photo is under 1280px wide and may look soft on large displays. Upload a larger original if available."
-                    : "Ready to publish. Click Save Changes below to replace the live background."}
+                  Passed quality check. Click Save Changes below to publish.
                 </p>
               </div>
             </div>
