@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   User,
@@ -17,7 +17,7 @@ import LessonDialog from "@/components/LessonDialog";
 import StudentSettingsForm from "./StudentSettingsForm";
 import { completeHomeworkAction } from "@/actions/lessons";
 import { Button } from "@/components/ui/button";
-import { formatStudioDate } from "@/lib/time-utils";
+import { formatStudioDate, mergeConsecutiveLessons } from "@/lib/time-utils";
 import StatusAlert, { StatusAlertState } from "@/components/StatusAlert";
 
 function normalizeTab(tab?: string) {
@@ -55,8 +55,28 @@ export default function StudentProfileTabs({
     setActiveTab(normalizeTab(initialTab));
   }, [initialTab]);
 
-  const upcomingIndividual = upcoming.filter((l: any) => !l.group_class_id);
-  const upcomingGroup = upcoming.filter((l: any) => Boolean(l.group_class_id));
+  const upcomingIndividual = useMemo(
+    () =>
+      mergeConsecutiveLessons(
+        upcoming.filter((l: any) => !l.group_class_id),
+        { sortOrder: "asc" },
+      ),
+    [upcoming],
+  );
+
+  const upcomingGroup = useMemo(
+    () => upcoming.filter((l: any) => Boolean(l.group_class_id)),
+    [upcoming],
+  );
+
+  const mergedPastLessons = useMemo(
+    () =>
+      mergeConsecutiveLessons(pastLessons, {
+        sortOrder: "desc",
+        ignoreStatus: true,
+      }),
+    [pastLessons],
+  );
 
   const tabs = [
     { id: "individual", label: "1-on-1 Classes", icon: <User size={18} /> },
@@ -87,7 +107,6 @@ export default function StudentProfileTabs({
         </div>
 
         <div className="flex-1 w-full bg-card rounded-2xl border border-border shadow-sm p-6 md:p-8 min-h-[500px]">
-          {/* 1-ON-1 CLASSES TAB */}
           {activeTab === "individual" && (
             <div className="flex flex-col gap-6 animate-in fade-in duration-300">
               <div className="flex items-center gap-2 pb-4 border-b border-border">
@@ -116,7 +135,6 @@ export default function StudentProfileTabs({
             </div>
           )}
 
-          {/* GROUP CLASSES TAB */}
           {activeTab === "groups" && (
             <div className="flex flex-col gap-6 animate-in fade-in duration-300">
               <div className="flex items-center gap-2 pb-4 border-b border-border">
@@ -145,7 +163,6 @@ export default function StudentProfileTabs({
             </div>
           )}
 
-          {/* HOMEWORK TAB */}
           {activeTab === "homework" && (
             <div className="flex flex-col gap-6 animate-in fade-in duration-300">
               <div className="flex items-center gap-2 pb-4 border-b border-border">
@@ -156,7 +173,6 @@ export default function StudentProfileTabs({
               </div>
 
               <div className="flex flex-col gap-8">
-                {/* CURRENT ACTIVE HOMEWORK LIST */}
                 <div className="space-y-4">
                   <h3 className="font-bold text-amber-700 dark:text-amber-400 flex items-center gap-2 text-base">
                     <Sparkles size={18} /> Active Practice Assignments
@@ -228,7 +244,6 @@ export default function StudentProfileTabs({
                   )}
                 </div>
 
-                {/* PAST ASSIGNMENTS & LESSON NOTES */}
                 <div>
                   <h3 className="font-bold text-lg text-foreground mb-4">
                     Past Assignments & Lesson Notes
@@ -288,24 +303,16 @@ export default function StudentProfileTabs({
             </div>
           )}
 
-          {/* PAST LESSONS TAB */}
           {activeTab === "history" && (
             <div className="flex flex-col gap-6 animate-in fade-in duration-300">
               <h2 className="font-bold text-xl text-foreground pb-4 border-b border-border">
                 Completed Lessons
               </h2>
               <div className="flex flex-col gap-4 max-h-[600px] overflow-y-auto pr-2">
-                {pastLessons.length > 0 ? (
-                  pastLessons
-                    .slice()
-                    .reverse()
-                    .map((lesson: any) => (
-                      <LessonDialog
-                        key={lesson.id}
-                        lesson={lesson}
-                        mode="view"
-                      />
-                    ))
+                {mergedPastLessons.length > 0 ? (
+                  mergedPastLessons.map((lesson: any) => (
+                    <LessonDialog key={lesson.id} lesson={lesson} mode="view" />
+                  ))
                 ) : (
                   <p className="text-sm text-muted-foreground italic p-6 bg-muted/50 rounded-xl border border-dashed border-border text-center">
                     No past lessons yet.
@@ -315,7 +322,6 @@ export default function StudentProfileTabs({
             </div>
           )}
 
-          {/* SETTINGS TAB */}
           {activeTab === "settings" && (
             <div className="flex flex-col gap-6 animate-in fade-in duration-300">
               <div className="flex items-center gap-2 pb-4 border-b border-border">

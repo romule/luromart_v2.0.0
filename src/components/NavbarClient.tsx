@@ -11,12 +11,20 @@ import {
   LogOut,
   Loader2,
   Bell,
+  ArrowUpRight,
 } from "lucide-react";
 import AuthSheet from "@/components/AuthSheet";
-import { dismissNotificationAction } from "@/actions/lessons";
-import { acknowledgeCanceledAction } from "@/actions/admin";
+import {
+  dismissNotificationAction,
+  dismissAllParentNotificationsAction,
+} from "@/actions/lessons";
+import {
+  acknowledgeCanceledAction,
+  acknowledgeAdminNotificationsBatchAction,
+} from "@/actions/admin";
 import ThemeToggle from "@/components/ThemeToggle";
 import { formatStudioDate, formatStudioTime } from "@/lib/time-utils";
+import { classifyAdminNotification } from "@/lib/notifications";
 
 const NotificationMenu = ({
   declinedLessons,
@@ -27,15 +35,30 @@ const NotificationMenu = ({
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
 
+  const handleClearAll = async () => {
+    setLoadingId("clear-all");
+    if (isAdmin) {
+      const ids = declinedLessons.map((l: any) => l.id);
+      await acknowledgeAdminNotificationsBatchAction(ids);
+    } else {
+      await dismissAllParentNotificationsAction();
+    }
+    setLoadingId(null);
+    router.refresh();
+  };
+
   return (
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-muted transition-colors text-foreground cursor-pointer z-[60]"
+        aria-label="Notifications"
       >
         <Bell size={22} />
         {declinedLessons.length > 0 && (
-          <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-destructive rounded-full ring-2 ring-background animate-pulse"></span>
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-destructive text-destructive-foreground text-[10px] font-extrabold rounded-full ring-2 ring-background flex items-center justify-center animate-pulse">
+            {declinedLessons.length > 9 ? "9+" : declinedLessons.length}
+          </span>
         )}
       </button>
 
@@ -45,18 +68,31 @@ const NotificationMenu = ({
             className="fixed inset-0 z-[50]"
             onClick={() => setIsOpen(false)}
           ></div>
-          <div className="absolute top-[calc(100%+0.5rem)] right-0 md:-right-4 w-[90vw] max-w-[350px] bg-card border border-border rounded-xl shadow-xl z-[60] py-2 animate-in fade-in zoom-in-95 duration-200">
-            <div className="px-4 pb-2 mb-2 border-b border-border text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center justify-between">
-              <span>Notifications</span>
-              {declinedLessons.length > 0 && (
-                <span className="bg-destructive/10 text-destructive px-2 py-0.5 rounded-md text-[10px] font-bold">
-                  {declinedLessons.length} New
-                </span>
+          <div className="absolute top-[calc(100%+0.5rem)] right-0 md:-right-4 w-[90vw] max-w-[370px] bg-card border border-border rounded-xl shadow-xl z-[60] py-2 animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-4 pb-2 mb-2 border-b border-border text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span>Notifications</span>
+                {declinedLessons.length > 0 && (
+                  <span className="bg-destructive/10 text-destructive px-2 py-0.5 rounded-md text-[10px] font-bold">
+                    {declinedLessons.length} New
+                  </span>
+                )}
+              </div>
+              {declinedLessons.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  disabled={loadingId === "clear-all"}
+                  className="text-[11px] font-bold normal-case tracking-normal text-primary hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  {loadingId === "clear-all" ? "Clearing..." : "Clear all"}
+                </button>
               )}
             </div>
+
             {declinedLessons.length > 0 ? (
               <div
-                className="max-h-[350px] overflow-y-auto px-2 space-y-2 [&::-webkit-scrollbar]:hidden"
+                className="max-h-[380px] overflow-y-auto px-2 space-y-2 [&::-webkit-scrollbar]:hidden"
                 style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
               >
                 {declinedLessons.map((lesson: any) => {
@@ -76,13 +112,23 @@ const NotificationMenu = ({
                     ? lesson.topic.replace(/^Group Canceled:\s*/i, "").trim()
                     : "Group Class";
 
+                  const adminRoute = isAdmin
+                    ? classifyAdminNotification(lesson)
+                    : null;
+
                   let labelText = "Notification:";
                   let subjectText = `${studentName}'s 1-on-1 Lesson`;
                   let labelColor = "text-foreground";
                   let bgColor = "bg-muted/50 border-border";
+                  let showTime = true;
 
                   if (lesson.status === "declined") {
                     labelText = "Declined:";
+                    subjectText = `${studentName}'s 1-on-1 Lesson`;
+                    labelColor = "text-destructive";
+                    bgColor = "bg-destructive/10 border-destructive/30";
+                  } else if (lesson.status === "notif_admin_canceled") {
+                    labelText = "Admin Canceled:";
                     subjectText = `${studentName}'s 1-on-1 Lesson`;
                     labelColor = "text-destructive";
                     bgColor = "bg-destructive/10 border-destructive/30";
@@ -107,8 +153,13 @@ const NotificationMenu = ({
                   } else if (lesson.status === "notif_approved") {
                     labelText = "Approved:";
                     subjectText = `${studentName}'s 1-on-1 Lesson`;
-                    labelColor = "text-emerald-500";
+                    labelColor = "text-emerald-600 dark:text-emerald-400";
                     bgColor = "bg-emerald-500/10 border-emerald-500/30";
+                  } else if (lesson.status === "notif_parent_new_lesson") {
+                    labelText = "New 1-on-1 Request:";
+                    subjectText = studentName;
+                    labelColor = "text-amber-600 dark:text-amber-400";
+                    bgColor = "bg-amber-500/10 border-amber-500/30";
                   } else if (
                     lesson.status === "notif_admin_rescheduled" ||
                     lesson.status === "notif_parent_rescheduled"
@@ -118,8 +169,29 @@ const NotificationMenu = ({
                         ? "Admin Rescheduled:"
                         : "Parent Rescheduled:";
                     subjectText = `${studentName}'s 1-on-1 Lesson`;
-                    labelColor = "text-amber-500 dark:text-amber-400";
+                    labelColor = "text-amber-600 dark:text-amber-400";
                     bgColor = "bg-amber-500/10 border-amber-500/30";
+                  } else if (lesson.status === "notif_parent_joined_group") {
+                    labelText = "Joined Group:";
+                    subjectText = `${studentName} — ${cleanGroupTitle}`;
+                    labelColor = "text-violet-600 dark:text-violet-400";
+                    bgColor = "bg-violet-500/10 border-violet-500/30";
+                  } else if (lesson.status === "notif_homework_completed") {
+                    labelText = "Homework Done:";
+                    subjectText = `${studentName} completed an assignment`;
+                    labelColor = "text-emerald-600 dark:text-emerald-400";
+                    bgColor = "bg-emerald-500/10 border-emerald-500/30";
+                  } else if (lesson.status === "notif_homework_assigned") {
+                    labelText = "New Homework:";
+                    subjectText = `Assigned to ${studentName}`;
+                    labelColor = "text-amber-600 dark:text-amber-400";
+                    bgColor = "bg-amber-500/10 border-amber-500/30";
+                  } else if (lesson.status === "notif_new_student") {
+                    labelText = "New Student:";
+                    subjectText = `${studentName} was registered`;
+                    labelColor = "text-sky-600 dark:text-sky-400";
+                    bgColor = "bg-sky-500/10 border-sky-500/30";
+                    showTime = false;
                   }
 
                   return (
@@ -127,6 +199,11 @@ const NotificationMenu = ({
                       key={lesson.id}
                       className={`p-3 border rounded-lg ${bgColor}`}
                     >
+                      {adminRoute && (
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                          {adminRoute.breadcrumb}
+                        </p>
+                      )}
                       <p className="text-sm font-medium text-foreground mb-1">
                         <span className={`${labelColor} font-bold`}>
                           {labelText}
@@ -134,36 +211,49 @@ const NotificationMenu = ({
                         {subjectText}
                       </p>
                       <p className="text-xs text-muted-foreground mb-3">
-                        {dateStr} at {timeStr}{" "}
-                        {lesson.duration > 0 ? `(${lesson.duration}m)` : ""}
+                        {showTime
+                          ? `${dateStr} at ${timeStr}${lesson.duration > 0 ? ` (${lesson.duration}m)` : ""}`
+                          : dateStr}
                       </p>
-                      <form
-                        action={async (formData) => {
-                          setLoadingId(`dismiss-${lesson.id}`);
-                          if (isAdmin)
-                            await acknowledgeCanceledAction(formData);
-                          else await dismissNotificationAction(formData);
-                          setLoadingId(null);
-                          router.refresh();
-                        }}
-                      >
-                        <input
-                          type="hidden"
-                          name="lesson_id"
-                          value={lesson.id}
-                        />
-                        <button
-                          type="submit"
-                          disabled={loadingId === `dismiss-${lesson.id}`}
-                          className="w-full py-1.5 bg-background hover:bg-muted text-foreground text-xs font-bold rounded-md border border-border transition-colors cursor-pointer flex justify-center items-center h-8 shadow-sm"
+                      <div className="flex items-center gap-2">
+                        {adminRoute && (
+                          <Link
+                            href={adminRoute.href}
+                            onClick={() => setIsOpen(false)}
+                            className="flex-1 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold rounded-md border border-primary/20 transition-colors cursor-pointer flex justify-center items-center gap-1 h-8"
+                          >
+                            Open <ArrowUpRight size={12} />
+                          </Link>
+                        )}
+                        <form
+                          className="flex-1"
+                          action={async (formData) => {
+                            setLoadingId(`dismiss-${lesson.id}`);
+                            if (isAdmin)
+                              await acknowledgeCanceledAction(formData);
+                            else await dismissNotificationAction(formData);
+                            setLoadingId(null);
+                            router.refresh();
+                          }}
                         >
-                          {loadingId === `dismiss-${lesson.id}` ? (
-                            <Loader2 size={12} className="animate-spin" />
-                          ) : (
-                            "Dismiss"
-                          )}
-                        </button>
-                      </form>
+                          <input
+                            type="hidden"
+                            name="lesson_id"
+                            value={lesson.id}
+                          />
+                          <button
+                            type="submit"
+                            disabled={loadingId === `dismiss-${lesson.id}`}
+                            className="w-full py-1.5 bg-background hover:bg-muted text-foreground text-xs font-bold rounded-md border border-border transition-colors cursor-pointer flex justify-center items-center h-8 shadow-sm"
+                          >
+                            {loadingId === `dismiss-${lesson.id}` ? (
+                              <Loader2 size={12} className="animate-spin" />
+                            ) : (
+                              "Dismiss"
+                            )}
+                          </button>
+                        </form>
+                      </div>
                     </div>
                   );
                 })}

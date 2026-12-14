@@ -1,6 +1,10 @@
 import { createClient } from "@/utils/supabase/server";
 import NavbarClient from "./NavbarClient";
 import { isAdminEmail } from "@/lib/auth";
+import {
+  ADMIN_NOTIF_STATUSES,
+  PARENT_NOTIF_STATUSES,
+} from "@/lib/notifications";
 
 function extractFamilySurname(fullName?: string | null): string {
   const cleaned = (fullName || "").trim();
@@ -52,35 +56,36 @@ export default async function Navbar() {
       deletedStudents = data.filter((s) => s.is_deleted);
       const studentIds = activeStudents.map((s) => s.id);
 
-      // PARENT NOTIFICATIONS
+      // PARENT NOTIFICATIONS (Ring Bell only)
       if (!isAdmin && studentIds.length > 0) {
         const { data: parentNotifs } = await supabase
           .from("lessons")
           .select(
-            "id, lesson_date, duration, student_id, status, topic, lesson_type, group_class_id, students(name)",
+            "id, lesson_date, duration, student_id, status, topic, lesson_type, group_class_id, students(name, is_deleted)",
           )
           .in("student_id", studentIds)
-          .in("status", [
-            "declined",
-            "notif_approved",
-            "notif_admin_rescheduled",
-            "notif_admin_deleted_final",
-          ])
-          .order("lesson_date", { ascending: true });
+          .in("status", [...PARENT_NOTIF_STATUSES])
+          .order("lesson_date", { ascending: false });
         if (parentNotifs) notifications = parentNotifs;
       }
     }
 
-    // ADMIN NOTIFICATIONS
+    // ADMIN NOTIFICATIONS (Ring Bell + synced with Admin School tabs)
     if (isAdmin) {
       const { data: adminNotifs } = await supabase
         .from("lessons")
         .select(
-          "id, lesson_date, duration, student_id, status, topic, lesson_type, group_class_id, students(name)",
+          "id, lesson_date, duration, student_id, status, topic, lesson_type, group_class_id, students(name, is_deleted)",
         )
-        .in("status", ["canceled", "notif_parent_rescheduled"])
-        .order("lesson_date", { ascending: true });
-      if (adminNotifs) notifications = adminNotifs;
+        .in("status", [...ADMIN_NOTIF_STATUSES])
+        .order("lesson_date", { ascending: false });
+
+      if (adminNotifs) {
+        notifications = adminNotifs.filter((n: any) => {
+          const s = Array.isArray(n.students) ? n.students[0] : n.students;
+          return !s?.is_deleted;
+        });
+      }
     }
   }
 

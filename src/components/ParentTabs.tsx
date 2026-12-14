@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { User, Users, Clock, Trash2, BookOpen } from "lucide-react";
 import AddStudentDialog from "@/components/AddStudentDialog";
 import StudentCard from "@/components/StudentCard";
 import LessonDialog from "@/components/LessonDialog";
 import TrashCard from "@/components/TrashCard";
+import { formatStudioDate, mergeConsecutiveLessons } from "@/lib/time-utils";
 
 export default function ParentTabs({
   activeStudents,
@@ -17,7 +18,12 @@ export default function ParentTabs({
 }: any) {
   const [activeTab, setActiveTab] = useState("children");
 
-  // Checks if ANY child has at least one active assignment
+  const mergedIndividual = useMemo(
+    () =>
+      mergeConsecutiveLessons(upcomingIndividual || [], { sortOrder: "asc" }),
+    [upcomingIndividual],
+  );
+
   const hasAnyHomework = activeStudents.some((s: any) =>
     s.lessons?.some((l: any) => l.status === "pending_homework"),
   );
@@ -114,7 +120,7 @@ export default function ParentTabs({
                         </h3>
                         <span className="text-xs font-bold text-amber-700 dark:text-amber-500 bg-amber-500/20 px-2.5 py-1 rounded-md">
                           Assigned:{" "}
-                          {new Date(hw.lesson_date).toLocaleDateString()}
+                          {formatStudioDate(hw.lesson_date, "MMM d, yyyy")}
                         </span>
                       </div>
                       <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed bg-background/50 p-4 rounded-xl border border-border">
@@ -146,8 +152,8 @@ export default function ParentTabs({
               className="flex flex-col gap-4 max-h-[600px] overflow-y-auto pr-2 [&::-webkit-scrollbar]:hidden"
               style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
             >
-              {upcomingIndividual.length > 0 ? (
-                upcomingIndividual.map((lesson: any) => (
+              {mergedIndividual.length > 0 ? (
+                mergedIndividual.map((lesson: any) => (
                   <LessonDialog
                     key={lesson.id}
                     lesson={lesson}

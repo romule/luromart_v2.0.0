@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { addMinutes, format, parse } from "date-fns";
+import { format } from "date-fns";
 import { useRouter } from "next/navigation";
 import {
   Dialog,
@@ -10,6 +10,13 @@ import {
   DialogTrigger,
   DialogHeader,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 
@@ -36,8 +43,10 @@ import {
   isDateInPast,
   createUtcTimestamp,
   formatStudioDate,
-  formatStudioTime,
+  formatStudioTimeRange,
   formatStudioTime24,
+  formatSlot12h,
+  formatSlotRange12h,
   getStudioCalendarDate,
   getSlotAvailability,
   type BusySlot,
@@ -109,16 +118,6 @@ const groupPalette = {
 
 const DURATION_OPTIONS = ["30", "60", "90", "120"];
 
-function formatSlot12h(slot: string) {
-  return format(parse(slot, "HH:mm", new Date()), "h:mm a");
-}
-
-function formatSlotRange12h(slot: string, durationMins: number) {
-  const start = parse(slot, "HH:mm", new Date());
-  const end = addMinutes(start, durationMins);
-  return `${format(start, "h:mm a")} – ${format(end, "h:mm a")}`;
-}
-
 export default function LessonDialog(props: any) {
   return (
     <InfoViewProvider
@@ -137,7 +136,22 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
   const router = useRouter();
   const { bindInfo, clearHint } = useInfoView();
 
+  const segments: any[] =
+    lesson?.mergedLessons?.length > 1
+      ? lesson.mergedLessons
+      : lesson
+        ? [lesson]
+        : [];
+  const isMergedBlock = segments.length > 1;
+  const allMergedIds: string[] =
+    lesson?.mergedLessonIds?.length > 0
+      ? lesson.mergedLessonIds
+      : lesson?.id
+        ? [lesson.id]
+        : [];
+
   const [open, setOpen] = useState(false);
+  const [selectedSessionKey, setSelectedSessionKey] = useState<string>("0");
   const [lessonType, setLessonType] = useState<"individual" | "group" | null>(
     null,
   );
@@ -158,18 +172,28 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
     message: "",
   });
 
+  const isCancelingWholeBlock = isMergedBlock && selectedSessionKey === "ALL";
+  const activeSegmentIndex = isCancelingWholeBlock
+    ? 0
+    : Math.min(
+        Number(selectedSessionKey) || 0,
+        Math.max(0, segments.length - 1),
+      );
+  const activeSegment = segments[activeSegmentIndex] || lesson;
+
   const timeSlots = useMemo(() => generateTimeSlots("09:00", "20:00", 30), []);
 
   const shouldFetchSlots =
     open &&
     Boolean(selectedDate) &&
+    !isCancelingWholeBlock &&
     ((mode === "upcoming" && !lesson?.group_class_id) ||
       (mode === "mobile-schedule" && lessonType === "individual"));
 
   const selectedDateKey = selectedDate
     ? format(selectedDate, "yyyy-MM-dd")
     : "";
-  const excludeLessonId = mode === "upcoming" ? lesson?.id : undefined;
+  const excludeLessonId = mode === "upcoming" ? activeSegment?.id : undefined;
 
   useEffect(() => {
     if (!shouldFetchSlots || !selectedDateKey) {
@@ -240,6 +264,34 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
     setSelectedDate(newDate);
     setSelectedTime("");
     clearHint();
+  };
+
+  const loadSegmentIntoForm = (index: number) => {
+    const seg = segments[index];
+    if (!seg) return;
+    setSelectedSessionKey(String(index));
+    setSelectedDate(getStudioCalendarDate(seg.lesson_date));
+    setSelectedTime(formatStudioTime24(seg.lesson_date));
+    setSelectedDuration(seg.duration?.toString() || "60");
+    clearHint();
+  };
+
+  const handleSessionDropdownChange = (val: string) => {
+    if (val === "ALL") {
+      setSelectedSessionKey("ALL");
+      clearHint();
+      return;
+    }
+    loadSegmentIntoForm(Number(val));
+  };
+
+  const getSelectedSessionLabel = () => {
+    if (selectedSessionKey === "ALL") {
+      return `Entire Block (Cancel all ${segments.length} sessions)`;
+    }
+    const seg = segments[activeSegmentIndex];
+    if (!seg) return "Select session";
+    return `Session ${activeSegmentIndex + 1}: ${formatStudioTimeRange(seg.lesson_date, seg.duration)} (${seg.duration || 60}m)`;
   };
 
   const closeAlert = () => {
@@ -448,7 +500,10 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
 
   if (mode === "view") {
     const lessonDate = formatStudioDate(lesson.lesson_date, "EEE, MMM d, yyyy");
-    const lessonTime = formatStudioTime(lesson.lesson_date);
+    const lessonTimeRange = formatStudioTimeRange(
+      lesson.lesson_date,
+      lesson.duration,
+    );
     const isGroupClass =
       Boolean(lesson.group_class_id) || lesson.lesson_type === "group";
 
@@ -456,14 +511,21 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger className="w-full p-4 text-left border border-slate-200 dark:border-slate-800 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-all shadow-sm bg-slate-50 dark:bg-slate-900 group cursor-pointer flex justify-between items-center">
           <div className="flex flex-col gap-1">
-            <p className="font-bold text-sm text-slate-700 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
-              {lessonDate}
-              {isGroupClass && lesson.topic ? ` • ${lesson.topic}` : ""}
-            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="font-bold text-sm text-slate-700 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
+                {lessonDate}
+                {isGroupClass && lesson.topic ? ` • ${lesson.topic}` : ""}
+              </p>
+              {isMergedBlock && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                  {segments.length} back-to-back
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-1.5">
               <Clock size={12} className="text-slate-400 dark:text-slate-500" />
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                {lessonTime}
+                {lessonTimeRange}
               </p>
             </div>
           </div>
@@ -498,7 +560,7 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                 <p className="text-sm font-medium">
                   {lessonDate}
                   <br />
-                  {lessonTime}
+                  {lessonTimeRange}
                 </p>
               </div>
               <div>
@@ -507,6 +569,7 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                 </h4>
                 <p className="text-sm font-medium">
                   {lesson.duration > 0 ? `${lesson.duration} minutes` : "—"}
+                  {isMergedBlock ? ` (${segments.length} sessions)` : ""}
                 </p>
               </div>
             </div>
@@ -527,7 +590,10 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
   if (mode === "upcoming") {
     const d = new Date(lesson.lesson_date);
     const lessonDateStr = formatStudioDate(lesson.lesson_date, "EEE, MMM d");
-    const lessonTimeStr = formatStudioTime(lesson.lesson_date);
+    const lessonTimeRangeStr = formatStudioTimeRange(
+      lesson.lesson_date,
+      lesson.duration,
+    );
 
     const nowMs = Date.now();
     const startMs = d.getTime();
@@ -582,9 +648,7 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
             setOpen(val);
             clearHint();
             if (val) {
-              setSelectedDate(getStudioCalendarDate(lesson.lesson_date));
-              setSelectedTime(formatStudioTime24(lesson.lesson_date));
-              setSelectedDuration(lesson.duration?.toString() || "60");
+              loadSegmentIntoForm(0);
             }
           }}
         >
@@ -616,11 +680,18 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                         {lesson.topic}
                       </p>
                     )}
-                    <p
-                      className={`font-bold text-sm ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
-                    >
-                      {isOngoing ? "ONGOING" : lessonDateStr}
-                    </p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p
+                        className={`font-bold text-sm ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
+                      >
+                        {isOngoing ? "ONGOING" : lessonDateStr}
+                      </p>
+                      {isMergedBlock && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                          {segments.length} back-to-back
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1 mt-0.5">
                       <Clock
                         size={12}
@@ -629,7 +700,7 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                       <p
                         className={`text-xs font-medium ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
                       >
-                        {lessonTimeStr}
+                        {lessonTimeRangeStr}
                       </p>
                     </div>
                   </div>
@@ -653,11 +724,18 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                       {lesson.topic}
                     </p>
                   )}
-                  <p
-                    className={`font-bold text-sm ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
-                  >
-                    {isOngoing ? "ONGOING" : lessonDateStr}
-                  </p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p
+                      className={`font-bold text-sm ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
+                    >
+                      {isOngoing ? "ONGOING" : lessonDateStr}
+                    </p>
+                    {isMergedBlock && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                        {segments.length} back-to-back
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <Clock
                       size={12}
@@ -666,7 +744,7 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                     <p
                       className={`text-xs font-medium ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
                     >
-                      {lessonTimeStr}
+                      {lessonTimeRangeStr}
                     </p>
                   </div>
                 </div>
@@ -685,7 +763,7 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
           </DialogTrigger>
 
           <DialogContent
-            className={`theme-dashboard ${isGroupClass ? "sm:max-w-md" : "sm:max-w-3xl"} w-[95%] p-6 max-h-[90vh] overflow-y-auto rounded-xl bg-background border-border text-foreground`}
+            className={`theme-dashboard ${isGroupClass || isCancelingWholeBlock ? "sm:max-w-md" : "sm:max-w-3xl"} w-[95%] p-6 max-h-[90vh] overflow-y-auto rounded-xl bg-background border-border text-foreground`}
           >
             <DialogHeader>
               <DialogTitle className="text-xl font-bold mb-2 flex items-center gap-2">
@@ -696,8 +774,8 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                   </>
                 ) : (
                   <>
-                    <User size={20} className="text-primary" /> Reschedule
-                    1-on-1 Lesson
+                    <User size={20} className="text-primary" /> Manage 1-on-1
+                    Lesson
                   </>
                 )}
               </DialogTitle>
@@ -716,8 +794,8 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                     </span>
                   </div>
                   <p className="text-sm text-foreground/90 font-medium">
-                    {formatStudioDate(lesson.lesson_date, "EEE, MMM d, yyyy")}{" "}
-                    at {lessonTimeStr} ({lesson.duration || 60}m)
+                    {formatStudioDate(lesson.lesson_date, "EEE, MMM d, yyyy")} •{" "}
+                    {lessonTimeRangeStr} ({lesson.duration || 60}m)
                   </p>
                   <p className="text-xs text-muted-foreground pt-1">
                     Group classes follow a fixed studio schedule and cannot be
@@ -762,140 +840,252 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
               </div>
             ) : (
               <>
-                <div className="flex gap-3 pb-4 mb-2 border-b border-border">
-                  <div
-                    className="flex-1"
-                    {...bindInfo({
-                      title: "Save New Schedule",
-                      text: "Reschedules this lesson and notifies the studio for approval.",
-                      tone: "info",
-                    })}
-                  >
-                    <Button
-                      type="submit"
-                      form={`update-form-${lesson.id}`}
-                      disabled={
-                        isSubmitting ||
-                        isLoadingSlots ||
-                        !selectedDate ||
-                        !selectedTime
+                {isMergedBlock && (
+                  <div className="space-y-1.5 pb-3 border-b border-border">
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                      Select session to change or cancel
+                    </label>
+                    <Select
+                      value={selectedSessionKey}
+                      onValueChange={(val) =>
+                        val && handleSessionDropdownChange(val)
                       }
-                      className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-11 rounded-xl shadow-md cursor-pointer"
                     >
-                      {isSubmitting ? "Wait..." : "Update Details"}
-                    </Button>
+                      <SelectTrigger className="w-full h-10 rounded-xl bg-background font-medium text-foreground">
+                        <SelectValue>{getSelectedSessionLabel()}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {segments.map((seg, idx) => (
+                          <SelectItem key={seg.id} value={String(idx)}>
+                            Session {idx + 1}:{" "}
+                            {formatStudioTimeRange(
+                              seg.lesson_date,
+                              seg.duration,
+                            )}{" "}
+                            ({seg.duration || 60}m)
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="ALL">
+                          Entire Block (Cancel all {segments.length} sessions)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <form
-                    action={async (formData) => {
-                      if (isSubmitting) return;
-                      setIsSubmitting(true);
-                      formData.append("lesson_id", lesson.id);
-                      formData.append("student_id", studentId);
-                      const result = await cancelLessonAction(formData);
-                      setIsSubmitting(false);
-                      if (result?.error)
-                        setAlertState({
-                          isOpen: true,
-                          status: "error",
-                          title: "Error",
-                          message: result.error,
-                        });
-                      else
-                        setAlertState({
-                          isOpen: true,
-                          status: "canceled",
-                          title: "Canceled",
-                          message: "Lesson has been canceled.",
-                        });
-                    }}
-                    className="flex-1"
-                    {...bindInfo({
-                      title: "Cancel Lesson",
-                      text: "Cancels this booking and frees the time slot immediately.",
-                      tone: "warning",
-                    })}
-                  >
-                    <Button
-                      type="submit"
-                      variant="destructive"
-                      disabled={isSubmitting}
-                      className="w-full h-11 rounded-xl cursor-pointer"
-                    >
-                      <CalendarX2 size={16} className="mr-2" /> Cancel
-                    </Button>
-                  </form>
-                </div>
+                )}
 
-                <form
-                  id={`update-form-${lesson.id}`}
-                  action={async (formData) => {
-                    if (isSubmitting || !selectedDate || !selectedTime) return;
-                    setIsSubmitting(true);
-                    try {
-                      formData.append("lesson_id", lesson.id);
-                      formData.append("student_id", studentId);
-                      formData.append(
-                        "date_part",
-                        format(selectedDate, "yyyy-MM-dd"),
-                      );
-                      formData.append("time", selectedTime);
-                      formData.append("duration", selectedDuration);
-                      formData.append(
-                        "utc_timestamp",
-                        createUtcTimestamp(selectedDate, selectedTime),
-                      );
-                      const result = await updateLessonTimeAction(formData);
-                      if (result?.error)
-                        setAlertState({
-                          isOpen: true,
-                          status: "error",
-                          title: "Conflict",
-                          message: result.error,
-                        });
-                      else
-                        setAlertState({
-                          isOpen: true,
-                          status: "success",
-                          title: "Updated!",
-                          message: "Schedule changed.",
-                        });
-                    } finally {
-                      setIsSubmitting(false);
-                    }
-                  }}
-                  className="space-y-6 pt-2"
-                >
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-                    <div className="flex flex-col gap-4">
+                {isCancelingWholeBlock ? (
+                  <div className="space-y-4 pt-2">
+                    <div className="p-4 rounded-xl bg-destructive/5 border border-destructive/25 space-y-2">
+                      <p className="text-sm font-bold text-foreground">
+                        {lessonDateStr} • {lessonTimeRangeStr} (
+                        {lesson.duration}m total)
+                      </p>
+                      <ul className="space-y-1 text-xs text-muted-foreground">
+                        {segments.map((seg, idx) => (
+                          <li key={seg.id}>
+                            Session {idx + 1}:{" "}
+                            {formatStudioTimeRange(
+                              seg.lesson_date,
+                              seg.duration,
+                            )}{" "}
+                            ({seg.duration || 60}m)
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <form
+                      action={async () => {
+                        if (isSubmitting) return;
+                        setIsSubmitting(true);
+                        let result: any = null;
+                        for (const id of allMergedIds) {
+                          const fd = new FormData();
+                          fd.append("lesson_id", id);
+                          fd.append("student_id", studentId);
+                          result = await cancelLessonAction(fd);
+                          if (result?.error) break;
+                        }
+                        setIsSubmitting(false);
+                        if (result?.error)
+                          setAlertState({
+                            isOpen: true,
+                            status: "error",
+                            title: "Error",
+                            message: result.error,
+                          });
+                        else
+                          setAlertState({
+                            isOpen: true,
+                            status: "canceled",
+                            title: "Canceled",
+                            message: `All ${segments.length} back-to-back sessions have been canceled.`,
+                          });
+                      }}
+                    >
+                      <Button
+                        type="submit"
+                        variant="destructive"
+                        disabled={isSubmitting}
+                        className="w-full h-11 rounded-xl cursor-pointer font-bold"
+                      >
+                        <CalendarX2 size={16} className="mr-2" />
+                        {isSubmitting
+                          ? "Wait..."
+                          : `Cancel Entire Block (${segments.length} Sessions)`}
+                      </Button>
+                    </form>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex gap-3 pb-4 mb-2 border-b border-border">
                       <div
-                        className="flex flex-col gap-2.5"
+                        className="flex-1"
                         {...bindInfo({
-                          title: "Lesson Date",
-                          text: "Choose a future studio date (Atlantic Time) to check open slots.",
+                          title: "Save New Schedule",
+                          text: isMergedBlock
+                            ? `Reschedules Session ${activeSegmentIndex + 1} and notifies the studio for approval.`
+                            : "Reschedules this lesson and notifies the studio for approval.",
                           tone: "info",
                         })}
                       >
-                        <label className="h-5 text-sm font-semibold flex items-center gap-2 text-foreground leading-none">
-                          <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
-                          <span>Update Date</span>
-                        </label>
-                        <div className="flex justify-center border border-border rounded-xl p-2 bg-muted/50 shadow-sm">
-                          <Calendar
-                            mode="single"
-                            selected={selectedDate}
-                            onSelect={handleDateSelect}
-                            disabled={isDateInPast}
-                            className="bg-transparent cursor-pointer text-foreground"
-                          />
-                        </div>
+                        <Button
+                          type="submit"
+                          form={`update-form-${activeSegment.id}`}
+                          disabled={
+                            isSubmitting ||
+                            isLoadingSlots ||
+                            !selectedDate ||
+                            !selectedTime
+                          }
+                          className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-11 rounded-xl shadow-md cursor-pointer"
+                        >
+                          {isSubmitting
+                            ? "Wait..."
+                            : isMergedBlock
+                              ? `Update Session ${activeSegmentIndex + 1}`
+                              : "Update Details"}
+                        </Button>
                       </div>
-                      {selectedDate &&
-                        renderDurationAndInfoBox("Update Duration")}
+                      <form
+                        action={async (formData) => {
+                          if (isSubmitting) return;
+                          setIsSubmitting(true);
+                          formData.append("lesson_id", activeSegment.id);
+                          formData.append("student_id", studentId);
+                          const result = await cancelLessonAction(formData);
+                          setIsSubmitting(false);
+                          if (result?.error)
+                            setAlertState({
+                              isOpen: true,
+                              status: "error",
+                              title: "Error",
+                              message: result.error,
+                            });
+                          else
+                            setAlertState({
+                              isOpen: true,
+                              status: "canceled",
+                              title: "Canceled",
+                              message: "Lesson has been canceled.",
+                            });
+                        }}
+                        className="flex-1"
+                        {...bindInfo({
+                          title: isMergedBlock
+                            ? `Cancel Session ${activeSegmentIndex + 1}`
+                            : "Cancel Lesson",
+                          text: "Cancels this booking and frees the time slot immediately.",
+                          tone: "warning",
+                        })}
+                      >
+                        <Button
+                          type="submit"
+                          variant="destructive"
+                          disabled={isSubmitting}
+                          className="w-full h-11 rounded-xl cursor-pointer"
+                        >
+                          <CalendarX2 size={16} className="mr-2" />
+                          {isMergedBlock
+                            ? `Cancel Session ${activeSegmentIndex + 1}`
+                            : "Cancel"}
+                        </Button>
+                      </form>
                     </div>
 
-                    {selectedDate && renderTimeGrid("Update Time")}
-                  </div>
-                </form>
+                    <form
+                      id={`update-form-${activeSegment.id}`}
+                      action={async (formData) => {
+                        if (isSubmitting || !selectedDate || !selectedTime)
+                          return;
+                        setIsSubmitting(true);
+                        try {
+                          formData.append("lesson_id", activeSegment.id);
+                          formData.append("student_id", studentId);
+                          formData.append(
+                            "date_part",
+                            format(selectedDate, "yyyy-MM-dd"),
+                          );
+                          formData.append("time", selectedTime);
+                          formData.append("duration", selectedDuration);
+                          formData.append(
+                            "utc_timestamp",
+                            createUtcTimestamp(selectedDate, selectedTime),
+                          );
+                          const result = await updateLessonTimeAction(formData);
+                          if (result?.error)
+                            setAlertState({
+                              isOpen: true,
+                              status: "error",
+                              title: "Conflict",
+                              message: result.error,
+                            });
+                          else
+                            setAlertState({
+                              isOpen: true,
+                              status: "success",
+                              title: "Updated!",
+                              message: "Schedule changed.",
+                            });
+                        } finally {
+                          setIsSubmitting(false);
+                        }
+                      }}
+                      className="space-y-6 pt-2"
+                    >
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                        <div className="flex flex-col gap-4">
+                          <div
+                            className="flex flex-col gap-2.5"
+                            {...bindInfo({
+                              title: "Lesson Date",
+                              text: "Choose a future studio date (Atlantic Time) to check open slots.",
+                              tone: "info",
+                            })}
+                          >
+                            <label className="h-5 text-sm font-semibold flex items-center gap-2 text-foreground leading-none">
+                              <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
+                              <span>Update Date</span>
+                            </label>
+                            <div className="flex justify-center border border-border rounded-xl p-2 bg-muted/50 shadow-sm">
+                              <Calendar
+                                mode="single"
+                                selected={selectedDate}
+                                onSelect={handleDateSelect}
+                                disabled={isDateInPast}
+                                className="bg-transparent cursor-pointer text-foreground"
+                              />
+                            </div>
+                          </div>
+                          {selectedDate &&
+                            renderDurationAndInfoBox("Update Duration")}
+                        </div>
+
+                        {selectedDate && renderTimeGrid("Update Time")}
+                      </div>
+                    </form>
+                  </>
+                )}
               </>
             )}
           </DialogContent>
@@ -1125,7 +1315,10 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                             </span>
                             <span className="flex items-center gap-1">
                               <Clock size={12} />{" "}
-                              {formatStudioTime(group.class_date)}
+                              {formatStudioTimeRange(
+                                group.class_date,
+                                group.duration,
+                              )}
                             </span>
                             <span className="flex items-center gap-1">
                               <Timer size={12} /> {group.duration}m

@@ -43,6 +43,15 @@ export async function approveLessonAction(formData: FormData) {
     (formData.get("student_id") as string) || lesson.student_id;
 
   if (targetStudentId) {
+    // Clear matching admin pending/reschedule alert rows
+    await supabase
+      .from("lessons")
+      .delete()
+      .eq("student_id", targetStudentId)
+      .eq("lesson_date", lesson.lesson_date)
+      .in("status", ["notif_parent_new_lesson", "notif_parent_rescheduled"]);
+
+    // Notify parent via Ring Bell
     await supabase.from("lessons").insert({
       student_id: targetStudentId,
       lesson_date: lesson.lesson_date,
@@ -64,6 +73,12 @@ export async function declineLessonAction(formData: FormData) {
   const studentId = formData.get("student_id") as string | null;
   if (!lessonId) return { error: "Lesson ID is required." };
 
+  const { data: lesson } = await supabase
+    .from("lessons")
+    .select("student_id, lesson_date")
+    .eq("id", lessonId)
+    .maybeSingle();
+
   const { error } = await supabase
     .from("lessons")
     .update({ status: "declined" })
@@ -71,7 +86,17 @@ export async function declineLessonAction(formData: FormData) {
 
   if (error) return { error: error.message || "Failed to decline lesson." };
 
-  revalidateAllViews(studentId);
+  const targetStudentId = studentId || lesson?.student_id;
+  if (targetStudentId && lesson?.lesson_date) {
+    await supabase
+      .from("lessons")
+      .delete()
+      .eq("student_id", targetStudentId)
+      .eq("lesson_date", lesson.lesson_date)
+      .in("status", ["notif_parent_new_lesson", "notif_parent_rescheduled"]);
+  }
+
+  revalidateAllViews(targetStudentId);
   return { success: true };
 }
 
@@ -108,6 +133,49 @@ export async function acknowledgeCanceledAction(formData: FormData) {
   return { success: true };
 }
 
+export async function acknowledgeAdminNotificationsBatchAction(
+  lessonIds: string[],
+) {
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
+
+  const cleanIds = Array.from(new Set(lessonIds.filter(Boolean)));
+  if (cleanIds.length === 0) return { success: true };
+
+  const { data: rows, error: fetchError } = await supabase
+    .from("lessons")
+    .select("id, status")
+    .in("id", cleanIds);
+
+  if (fetchError) return { error: fetchError.message };
+
+  const canceledIds = (rows || [])
+    .filter((r) => r.status === "canceled")
+    .map((r) => r.id);
+  const notifIds = (rows || [])
+    .filter((r) => r.status?.startsWith("notif_"))
+    .map((r) => r.id);
+
+  if (canceledIds.length > 0) {
+    const { error } = await supabase
+      .from("lessons")
+      .update({ status: "canceled_acknowledged" })
+      .in("id", canceledIds);
+    if (error) return { error: error.message };
+  }
+
+  if (notifIds.length > 0) {
+    const { error } = await supabase
+      .from("lessons")
+      .delete()
+      .in("id", notifIds);
+    if (error) return { error: error.message };
+  }
+
+  revalidateAllViews();
+  return { success: true };
+}
+
 export async function adminCancelLessonAction(formData: FormData) {
   const { supabase, error: authError } = await requireAdmin();
   if (authError) return { error: authError };
@@ -117,7 +185,7 @@ export async function adminCancelLessonAction(formData: FormData) {
 
   const { data: lesson } = await supabase
     .from("lessons")
-    .select("student_id")
+    .select("student_id, lesson_date")
     .eq("id", lessonId)
     .maybeSingle();
 
@@ -127,6 +195,18 @@ export async function adminCancelLessonAction(formData: FormData) {
     .eq("id", lessonId);
 
   if (error) return { error: error.message || "Failed to cancel lesson." };
+
+  // Notify parent immediately via Ring Bell
+  if (lesson?.student_id && lesson?.lesson_date) {
+    await supabase.from("lessons").insert({
+      student_id: lesson.student_id,
+      lesson_date: lesson.lesson_date,
+      duration: 0,
+      status: "notif_admin_canceled",
+      lesson_type: "individual",
+      topic: "Lesson Canceled",
+    });
+  }
 
   revalidateAllViews(lesson?.student_id);
   return { success: true };
@@ -265,7 +345,6 @@ export async function deleteGroupClassAction(formData: FormData) {
   const classId = formData.get("class_id") as string;
   if (!classId) return { error: "Class ID is required." };
 
-  // Fetch group details & active enrollments BEFORE cascade delete
   const { data: groupClass } = await supabase
     .from("group_classes")
     .select("title, class_date")
@@ -278,7 +357,6 @@ export async function deleteGroupClassAction(formData: FormData) {
     .eq("group_class_id", classId)
     .eq("status", "scheduled");
 
-  // Delete the group class (lessons with group_class_id cascade-delete automatically)
   const { error } = await supabase
     .from("group_classes")
     .delete()
@@ -286,7 +364,6 @@ export async function deleteGroupClassAction(formData: FormData) {
 
   if (error) return { error: error.message || "Failed to delete group class." };
 
-  // Notify every enrolled student's parent via the Bell icon (group_class_id = null so it persists until dismissed)
   if (groupClass && enrolledLessons && enrolledLessons.length > 0) {
     const uniqueStudentIds = Array.from(
       new Set(enrolledLessons.map((l) => l.student_id).filter(Boolean)),

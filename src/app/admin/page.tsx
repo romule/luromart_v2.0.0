@@ -2,8 +2,18 @@ import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import AdminTabs from "@/components/AdminTabs";
 import { isAdminEmail } from "@/lib/auth";
+import { ADMIN_NOTIF_STATUSES, type AdminNotifItem } from "@/lib/notifications";
 
-export default async function AdminDashboard() {
+export default async function AdminDashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    pillar?: string;
+    section?: string;
+    category?: string;
+    status?: string;
+  }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -14,6 +24,7 @@ export default async function AdminDashboard() {
     redirect("/dashboard");
   }
 
+  const resolvedSearchParams = await searchParams;
   const nowMs = Date.now();
 
   const [lessonsRes, groupClassesRes, studentsRes] = await Promise.all([
@@ -57,6 +68,15 @@ export default async function AdminDashboard() {
     "admin_canceled_in_trash",
     "declined",
   ];
+
+  // --- LIVE ADMIN NOTIFICATIONS (same source of truth as Ring Bell) ---
+  const adminNotifStatusSet = new Set<string>(ADMIN_NOTIF_STATUSES);
+  const adminNotifications: AdminNotifItem[] = allLessons
+    .filter(
+      (l: any) =>
+        adminNotifStatusSet.has(l.status || "") && isStudentActive(l.students),
+    )
+    .reverse();
 
   // --- INDIVIDUAL LESSONS ---
   const individualRows = allLessons.filter(
@@ -129,6 +149,8 @@ export default async function AdminDashboard() {
         individualBuckets={individualBuckets}
         groupBuckets={groupBuckets}
         studentDirectory={studentDirectory}
+        adminNotifications={adminNotifications}
+        initialNav={resolvedSearchParams}
       />
     </div>
   );

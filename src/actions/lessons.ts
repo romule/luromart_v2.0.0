@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { fromZonedTime } from "date-fns-tz";
 import { STUDIO_TIMEZONE, type BusySlot } from "@/lib/time-utils";
+import { PARENT_NOTIF_STATUSES } from "@/lib/notifications";
 import {
   requireAdmin,
   requireAuth,
@@ -10,12 +11,8 @@ import {
   verifyStudentAccess,
 } from "@/lib/auth";
 
-const DISMISSIBLE_PARENT_NOTIF_STATUSES = [
-  "declined",
-  "notif_approved",
-  "notif_admin_rescheduled",
-  "notif_admin_deleted_final",
-];
+const DISMISSIBLE_PARENT_NOTIF_STATUSES: readonly string[] =
+  PARENT_NOTIF_STATUSES;
 
 function revalidateAllViews(studentId?: string | null) {
   revalidatePath("/admin");
@@ -89,17 +86,27 @@ export async function createLessonAction(prevState: any, formData: FormData) {
   if (error) return { error: "Failed to log lesson." };
 
   if (homeworkText) {
+    const nowIso = new Date().toISOString();
     const { error: hwError } = await supabase.from("lessons").insert({
       student_id: studentId,
       topic: "Practice Assignment",
       teacher_notes: homeworkText,
-      lesson_date: new Date().toISOString(),
+      lesson_date: nowIso,
       duration: 0,
       status: "pending_homework",
       lesson_type: "homework",
     });
 
     if (hwError) return { error: hwError.message };
+
+    await supabase.from("lessons").insert({
+      student_id: studentId,
+      topic: "New Homework Assigned",
+      lesson_date: nowIso,
+      duration: 0,
+      status: "notif_homework_assigned",
+      lesson_type: "homework",
+    });
   }
 
   revalidateAllViews(studentId);
@@ -116,17 +123,29 @@ export async function assignHomeworkAction(formData: FormData) {
   if (!studentId) return { error: "Student ID is required." };
   if (!homeworkText) return { error: "Homework text is required." };
 
+  const nowIso = new Date().toISOString();
+
   const { error } = await supabase.from("lessons").insert({
     student_id: studentId,
     topic: "Practice Assignment",
     teacher_notes: homeworkText,
-    lesson_date: new Date().toISOString(),
+    lesson_date: nowIso,
     duration: 0,
     status: "pending_homework",
     lesson_type: "homework",
   });
 
   if (error) return { error: error.message };
+
+  // Notify parent via Ring Bell
+  await supabase.from("lessons").insert({
+    student_id: studentId,
+    topic: "New Homework Assigned",
+    lesson_date: nowIso,
+    duration: 0,
+    status: "notif_homework_assigned",
+    lesson_type: "homework",
+  });
 
   revalidateAllViews(studentId);
   return { success: true };
@@ -161,6 +180,18 @@ export async function completeHomeworkAction(formData: FormData) {
     .eq("id", lessonId);
 
   if (error) return { error: error.message };
+
+  // Notify Admin (Bell + School -> Student Directory)
+  if (!isAdmin) {
+    await supabase.from("lessons").insert({
+      student_id: lesson.student_id,
+      lesson_date: new Date().toISOString(),
+      duration: 0,
+      status: "notif_homework_completed",
+      lesson_type: "homework",
+      topic: "Homework Completed",
+    });
+  }
 
   revalidateAllViews(lesson.student_id);
   return { success: true };
@@ -275,6 +306,18 @@ export async function scheduleLessonAction(formData: FormData) {
   });
 
   if (error) return { error: "Failed to schedule lesson. Please try again." };
+
+  // Notify Admin (Bell + School -> Lessons -> Individual -> Pending)
+  if (!isAdmin) {
+    await supabase.from("lessons").insert({
+      student_id: studentId,
+      lesson_date: utcTimestamp,
+      duration: 0,
+      status: "notif_parent_new_lesson",
+      lesson_type: "individual",
+      topic: "New 1-on-1 Request",
+    });
+  }
 
   revalidateAllViews(studentId);
   return { success: true };
@@ -513,6 +556,19 @@ export async function joinGroupClassAction(formData: FormData) {
 
   if (error) return { error: "Failed to join class. Please try again." };
 
+  // Notify Admin (Bell + School -> Lessons -> Group -> Scheduled)
+  if (!isAdmin) {
+    await supabase.from("lessons").insert({
+      student_id: studentId,
+      group_class_id: groupClass.id,
+      lesson_date: groupClass.class_date,
+      duration: 0,
+      status: "notif_parent_joined_group",
+      lesson_type: "group",
+      topic: groupClass.title,
+    });
+  }
+
   revalidateAllViews(studentId);
   return { success: true };
 }
@@ -538,5 +594,29 @@ export async function dismissNotificationAction(formData: FormData) {
   if (error) return { error: "Failed to dismiss notification." };
 
   revalidateAllViews(lesson.student_id);
+  return { success: true };
+}
+
+export async function dismissAllParentNotificationsAction() {
+  const { supabase, user, error: authError } = await requireAuth();
+  if (authError || !user) return { error: authError || "Unauthorized." };
+
+  const { data: myStudents } = await supabase
+    .from("students")
+    .select("id")
+    .eq("parent_id", user.id);
+
+  const studentIds = (myStudents || []).map((s) => s.id);
+  if (studentIds.length === 0) return { success: true };
+
+  const { error } = await supabase
+    .from("lessons")
+    .delete()
+    .in("student_id", studentIds)
+    .in("status", [...PARENT_NOTIF_STATUSES]);
+
+  if (error) return { error: "Failed to clear notifications." };
+
+  revalidateAllViews();
   return { success: true };
 }

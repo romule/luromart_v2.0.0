@@ -26,18 +26,42 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { formatStudioTimeRange } from "@/lib/time-utils";
 import StatusAlert, { StatusAlertState } from "./StatusAlert";
+
+type SessionItem = {
+  id: string;
+  lesson_date: string;
+  duration?: number | null;
+};
 
 export function ApproveDeclineButtons({
   lessonId,
+  mergedLessons,
   studentId,
+  studentName,
+  lessonDate,
 }: {
   lessonId: string;
+  mergedLessons?: SessionItem[];
   studentId?: string;
+  studentName?: string;
+  lessonDate?: string;
 }) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    "approve" | "decline" | null
+  >(null);
+  const [selectedTarget, setSelectedTarget] = useState<string>("ALL");
   const [alertState, setAlertState] = useState<StatusAlertState>({
     isOpen: false,
     status: "success",
@@ -45,14 +69,37 @@ export function ApproveDeclineButtons({
     message: "",
   });
 
-  const handleAction = async (
-    formData: FormData,
-    actionFunc: any,
-    actionName: string,
+  const sessions =
+    mergedLessons && mergedLessons.length > 1 ? mergedLessons : [];
+  const isCombined = sessions.length > 1;
+
+  const getSelectedLabel = () => {
+    if (selectedTarget === "ALL") {
+      return `Entire Block (All ${sessions.length} sessions)`;
+    }
+    const idx = sessions.findIndex((s) => s.id === selectedTarget);
+    if (idx === -1) return "Select session";
+    const seg = sessions[idx];
+    return `Session ${idx + 1}: ${formatStudioTimeRange(seg.lesson_date, seg.duration)} (${seg.duration || 60}m)`;
+  };
+
+  const runActionForIds = async (
+    ids: string[],
+    actionName: "approve" | "decline",
   ) => {
+    const actionFunc =
+      actionName === "approve" ? approveLessonAction : declineLessonAction;
     setIsSubmitting(actionName);
     try {
-      const result = await actionFunc(formData);
+      let result: any = null;
+      for (const id of ids) {
+        const fd = new FormData();
+        fd.append("lesson_id", id);
+        if (studentId) fd.append("student_id", studentId);
+        result = await actionFunc(fd);
+        if (result?.error) break;
+      }
+
       if (result?.error) {
         setAlertState({
           isOpen: true,
@@ -61,11 +108,15 @@ export function ApproveDeclineButtons({
           message: result.error,
         });
       } else {
+        setPendingAction(null);
         setAlertState({
           isOpen: true,
           status: "success",
           title: "Success",
-          message: `Lesson successfully ${actionName}d.`,
+          message:
+            ids.length > 1
+              ? `${ids.length} back-to-back sessions successfully ${actionName}d.`
+              : `Lesson successfully ${actionName}d.`,
         });
       }
     } catch (err: any) {
@@ -80,6 +131,22 @@ export function ApproveDeclineButtons({
     }
   };
 
+  const handleTrigger = (actionName: "approve" | "decline") => {
+    if (isCombined) {
+      setSelectedTarget("ALL");
+      setPendingAction(actionName);
+    } else {
+      runActionForIds([lessonId], actionName);
+    }
+  };
+
+  const handleConfirmCombined = () => {
+    if (!pendingAction) return;
+    const ids =
+      selectedTarget === "ALL" ? sessions.map((s) => s.id) : [selectedTarget];
+    runActionForIds(ids, pendingAction);
+  };
+
   const handleClose = () => {
     const isError = alertState.status === "error";
     setAlertState((prev) => ({ ...prev, isOpen: false }));
@@ -89,53 +156,124 @@ export function ApproveDeclineButtons({
   return (
     <>
       <div className="flex items-center gap-2 shrink-0 w-full xl:w-auto">
-        <form
-          action={(formData) =>
-            handleAction(formData, declineLessonAction, "decline")
-          }
-          className="flex-1 xl:flex-none"
+        <button
+          type="button"
+          onClick={() => handleTrigger("decline")}
+          disabled={isSubmitting !== null}
+          className="flex-1 xl:flex-none flex items-center justify-center gap-1 px-3 py-2 bg-background border border-border text-destructive hover:bg-destructive/10 rounded-lg transition-colors font-medium text-sm cursor-pointer shadow-sm disabled:opacity-50"
         >
-          <input type="hidden" name="lesson_id" value={lessonId} />
-          {studentId && (
-            <input type="hidden" name="student_id" value={studentId} />
-          )}
-          <button
-            type="submit"
-            disabled={isSubmitting !== null}
-            className="w-full flex items-center justify-center gap-1 px-3 py-2 bg-background border border-border text-destructive hover:bg-destructive/10 rounded-lg transition-colors font-medium text-sm cursor-pointer shadow-sm disabled:opacity-50"
-          >
-            {isSubmitting === "decline" ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : (
-              <X size={16} />
-            )}{" "}
-            Decline
-          </button>
-        </form>
-        <form
-          action={(formData) =>
-            handleAction(formData, approveLessonAction, "approve")
-          }
-          className="flex-1 xl:flex-none"
+          {isSubmitting === "decline" ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <X size={16} />
+          )}{" "}
+          Decline
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTrigger("approve")}
+          disabled={isSubmitting !== null}
+          className="flex-1 xl:flex-none flex items-center justify-center gap-1 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors font-medium text-sm shadow-md cursor-pointer disabled:opacity-50"
         >
-          <input type="hidden" name="lesson_id" value={lessonId} />
-          {studentId && (
-            <input type="hidden" name="student_id" value={studentId} />
-          )}
-          <button
-            type="submit"
-            disabled={isSubmitting !== null}
-            className="w-full flex items-center justify-center gap-1 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors font-medium text-sm shadow-md cursor-pointer disabled:opacity-50"
-          >
-            {isSubmitting === "approve" ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : (
-              <Check size={16} />
-            )}{" "}
-            Approve
-          </button>
-        </form>
+          {isSubmitting === "approve" ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <Check size={16} />
+          )}{" "}
+          Approve
+        </button>
       </div>
+
+      {/* DROPDOWN MODAL FOR MERGED PENDING BLOCK */}
+      <Dialog
+        open={pendingAction !== null}
+        onOpenChange={(open) => !open && setPendingAction(null)}
+      >
+        <DialogContent className="theme-dashboard sm:max-w-md p-6 bg-background border-border text-foreground z-[60]">
+          <DialogHeader>
+            <DialogTitle
+              className={`flex items-center gap-2 text-xl font-bold ${
+                pendingAction === "decline"
+                  ? "text-destructive"
+                  : "text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              {pendingAction === "decline" ? (
+                <>
+                  <AlertTriangle size={22} /> Decline Pending Session?
+                </>
+              ) : (
+                <>
+                  <Check size={22} /> Approve Pending Session?
+                </>
+              )}
+            </DialogTitle>
+            <DialogDescription className="pt-2 text-sm text-muted-foreground leading-relaxed">
+              Choose whether to {pendingAction} the entire continuous block for{" "}
+              <strong className="text-foreground">
+                {studentName || "this student"}
+              </strong>
+              {lessonDate ? ` on ${lessonDate}` : ""}, or pick one specific
+              session.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 pt-1">
+            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+              Which lesson to {pendingAction}?
+            </label>
+            <Select
+              value={selectedTarget}
+              onValueChange={(val) => val && setSelectedTarget(val)}
+            >
+              <SelectTrigger className="w-full h-10 rounded-xl bg-background font-medium text-foreground">
+                <SelectValue>{getSelectedLabel()}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">
+                  Entire Block (All {sessions.length} sessions)
+                </SelectItem>
+                {sessions.map((seg, idx) => (
+                  <SelectItem key={seg.id} value={seg.id}>
+                    Session {idx + 1}:{" "}
+                    {formatStudioTimeRange(seg.lesson_date, seg.duration)} (
+                    {seg.duration || 60}m)
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 mt-4 w-full">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPendingAction(null)}
+              disabled={isSubmitting !== null}
+              className="w-full sm:flex-1 border-border hover:bg-muted text-foreground cursor-pointer"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmCombined}
+              disabled={isSubmitting !== null}
+              className={`w-full sm:flex-1 cursor-pointer font-bold ${
+                pendingAction === "decline"
+                  ? "bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                  : "bg-emerald-600 hover:bg-emerald-700 text-white"
+              }`}
+            >
+              {isSubmitting !== null ? (
+                <Loader2 size={16} className="animate-spin mr-2" />
+              ) : null}
+              {pendingAction === "decline" ? "Yes, Decline" : "Yes, Approve"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <StatusAlert {...alertState} onClose={handleClose} />
     </>
   );
@@ -143,17 +281,20 @@ export function ApproveDeclineButtons({
 
 export function AdminCancelLessonButton({
   lessonId,
+  mergedLessons,
   studentName,
   lessonDate,
   lessonTime,
 }: {
   lessonId: string;
+  mergedLessons?: SessionItem[];
   studentName?: string;
   lessonDate?: string;
   lessonTime?: string;
 }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [selectedTarget, setSelectedTarget] = useState<string>("ALL");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [alertState, setAlertState] = useState<StatusAlertState>({
     isOpen: false,
@@ -162,11 +303,35 @@ export function AdminCancelLessonButton({
     message: "",
   });
 
+  const sessions =
+    mergedLessons && mergedLessons.length > 1 ? mergedLessons : [];
+  const isCombined = sessions.length > 1;
+
+  const getSelectedLabel = () => {
+    if (selectedTarget === "ALL") {
+      return `Entire Block (All ${sessions.length} sessions)`;
+    }
+    const idx = sessions.findIndex((s) => s.id === selectedTarget);
+    if (idx === -1) return "Select session";
+    const seg = sessions[idx];
+    return `Session ${idx + 1}: ${formatStudioTimeRange(seg.lesson_date, seg.duration)} (${seg.duration || 60}m)`;
+  };
+
   const handleConfirmCancel = async () => {
     setIsSubmitting(true);
-    const formData = new FormData();
-    formData.append("lesson_id", lessonId);
-    const result = await adminCancelLessonAction(formData);
+    const idsToCancel = isCombined
+      ? selectedTarget === "ALL"
+        ? sessions.map((s) => s.id)
+        : [selectedTarget]
+      : [lessonId];
+
+    let result: any = null;
+    for (const id of idsToCancel) {
+      const fd = new FormData();
+      fd.append("lesson_id", id);
+      result = await adminCancelLessonAction(fd);
+      if (result?.error) break;
+    }
     setIsSubmitting(false);
 
     if (result?.error) {
@@ -182,7 +347,10 @@ export function AdminCancelLessonButton({
         isOpen: true,
         status: "canceled",
         title: "Canceled",
-        message: "Lesson moved to Trash Can.",
+        message:
+          idsToCancel.length > 1
+            ? `${idsToCancel.length} back-to-back lessons moved to Trash Can.`
+            : "Lesson moved to Trash Can.",
       });
     }
   };
@@ -198,7 +366,10 @@ export function AdminCancelLessonButton({
       <div className="ml-auto w-full sm:w-auto flex justify-end">
         <button
           type="button"
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => {
+            setSelectedTarget("ALL");
+            setConfirmOpen(true);
+          }}
           disabled={isSubmitting}
           className="flex items-center justify-center gap-2 w-full sm:w-auto p-3 sm:px-5 bg-destructive/10 hover:bg-destructive text-destructive hover:text-white rounded-xl transition-all cursor-pointer disabled:opacity-50 font-bold text-sm shadow-sm border border-destructive/20"
           title="Cancel Lesson"
@@ -215,17 +386,57 @@ export function AdminCancelLessonButton({
               <AlertTriangle size={22} /> Cancel Approved Lesson?
             </DialogTitle>
             <DialogDescription className="pt-2 text-sm text-muted-foreground leading-relaxed">
-              Are you sure you want to cancel{" "}
-              <strong className="text-foreground">
-                {studentName ? `${studentName}'s` : "this"} 1-on-1 lesson
-              </strong>
-              {lessonDate && lessonTime
-                ? ` on ${lessonDate} at ${lessonTime}`
-                : ""}
-              ? It will be moved to the Trash Can (you can still restore it from
-              there).
+              {isCombined ? (
+                <>
+                  Choose whether to cancel the entire continuous block for{" "}
+                  <strong className="text-foreground">
+                    {studentName || "this student"}
+                  </strong>{" "}
+                  on {lessonDate}, or cancel just one session to leave a break.
+                </>
+              ) : (
+                <>
+                  Are you sure you want to cancel{" "}
+                  <strong className="text-foreground">
+                    {studentName ? `${studentName}'s` : "this"} 1-on-1 lesson
+                  </strong>
+                  {lessonDate && lessonTime
+                    ? ` on ${lessonDate} (${lessonTime})`
+                    : ""}
+                  ? It will be moved to the Trash Can (you can still restore it
+                  from there).
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
+
+          {isCombined && (
+            <div className="space-y-2 pt-1">
+              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                Which lesson to cancel?
+              </label>
+              <Select
+                value={selectedTarget}
+                onValueChange={(val) => val && setSelectedTarget(val)}
+              >
+                <SelectTrigger className="w-full h-10 rounded-xl bg-background font-medium text-foreground">
+                  <SelectValue>{getSelectedLabel()}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">
+                    Entire Block (All {sessions.length} sessions)
+                  </SelectItem>
+                  {sessions.map((seg, idx) => (
+                    <SelectItem key={seg.id} value={seg.id}>
+                      Session {idx + 1}:{" "}
+                      {formatStudioTimeRange(seg.lesson_date, seg.duration)} (
+                      {seg.duration || 60}m)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="flex flex-col sm:flex-row items-center gap-3 mt-4 w-full">
             <Button
