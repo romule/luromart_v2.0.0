@@ -1,6 +1,7 @@
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import AdminTabs from "@/components/AdminTabs";
+import { isAdminEmail } from "@/lib/auth";
 
 export default async function AdminDashboard() {
   const supabase = await createClient();
@@ -9,83 +10,126 @@ export default async function AdminDashboard() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/");
 
-  const adminEmail = process.env.ADMIN_EMAIL;
-  if (!adminEmail || user.email !== adminEmail) {
+  if (!isAdminEmail(user.email)) {
     redirect("/dashboard");
   }
 
-  const now = new Date().toISOString();
+  const nowMs = Date.now();
 
-  const { data: pendingLessons } = await supabase
-    .from("lessons")
-    .select(
-      `id, lesson_date, duration, student_id, status, students (name, experience_level, parents (name))`,
-    )
-    .eq("status", "pending")
-    .order("lesson_date", { ascending: true });
-  const requests = pendingLessons || [];
+  const [lessonsRes, groupClassesRes, studentsRes] = await Promise.all([
+    supabase
+      .from("lessons")
+      .select(
+        `id, lesson_date, duration, student_id, status, topic, lesson_type, group_class_id, students (name, surname, is_deleted, experience_level, parents (name))`,
+      )
+      .order("lesson_date", { ascending: true }),
+    supabase
+      .from("group_classes")
+      .select(
+        `*, lessons (id, status, student_id, students (name, surname, is_deleted, parents (name)))`,
+      )
+      .order("class_date", { ascending: true }),
+    supabase
+      .from("students")
+      .select(`*, parents (name), lessons (*)`)
+      .eq("is_deleted", false)
+      .order("name", { ascending: true }),
+  ]);
 
-  const { data: upcomingIndividual } = await supabase
-    .from("lessons")
-    .select(
-      `id, lesson_date, duration, student_id, status, students (name, experience_level, parents (name))`,
-    )
-    .eq("status", "scheduled")
-    .is("group_class_id", null)
-    .gte("lesson_date", now)
-    .order("lesson_date", { ascending: true });
-  const scheduledIndividual = upcomingIndividual || [];
+  const allLessons = lessonsRes.data || [];
+  const allGroupClasses = groupClassesRes.data || [];
+  const studentDirectory = studentsRes.data || [];
 
-  const { data: upcomingGroupClasses } = await supabase
-    .from("group_classes")
-    .select(`*, lessons (students (name, parents (name)))`)
-    .gt("class_date", now)
-    .order("class_date", { ascending: true });
-  const groupClasses = upcomingGroupClasses || [];
+  const isStudentActive = (studentRel: any) => {
+    const s = Array.isArray(studentRel) ? studentRel[0] : studentRel;
+    return Boolean(s) && !s.is_deleted;
+  };
 
-  const { data: canceledData } = await supabase
-    .from("lessons")
-    .select(
-      `id, lesson_date, duration, student_id, status, students (name, experience_level, parents (name))`,
-    )
-    .in("status", [
-      "canceled",
-      "canceled_acknowledged",
-      "admin_canceled_in_trash",
-    ])
-    .order("lesson_date", { ascending: false });
-  const canceledLessons = canceledData || [];
+  const isHomeworkOrNotif = (l: any) =>
+    l.lesson_type === "homework" ||
+    l.status === "pending_homework" ||
+    l.topic === "Completed Practice Assignment" ||
+    l.status?.startsWith("notif_");
 
-  // Add this query right above your return statement in app/admin/page.tsx:
+  const canceledStatuses = [
+    "canceled",
+    "canceled_acknowledged",
+    "admin_canceled_in_trash",
+    "declined",
+  ];
 
-  const { data: allStudents } = await supabase
-    .from("students")
-    .select(`*, parents (name), lessons (*)`)
-    .eq("is_deleted", false)
-    .order("name", { ascending: true });
+  // --- INDIVIDUAL LESSONS ---
+  const individualRows = allLessons.filter(
+    (l: any) => !l.group_class_id && !isHomeworkOrNotif(l),
+  );
 
-  const studentDirectory = allStudents || [];
+  const individualBuckets = {
+    pending: individualRows.filter(
+      (l: any) => l.status === "pending" && isStudentActive(l.students),
+    ),
+    scheduled: individualRows.filter((l: any) => {
+      if (l.status !== "scheduled" || !isStudentActive(l.students))
+        return false;
+      const endMs =
+        new Date(l.lesson_date).getTime() + (l.duration || 60) * 60000;
+      return endMs >= nowMs;
+    }),
+    past: individualRows
+      .filter((l: any) => {
+        if (l.status === "completed") return true;
+        if (l.status === "scheduled") {
+          const endMs =
+            new Date(l.lesson_date).getTime() + (l.duration || 60) * 60000;
+          return endMs < nowMs;
+        }
+        return false;
+      })
+      .reverse(),
+    canceled: individualRows
+      .filter((l: any) => canceledStatuses.includes(l.status || ""))
+      .reverse(),
+  };
+
+  // --- GROUP CLASSES & ENROLLMENTS ---
+  const normalizedGroups = allGroupClasses.map((g: any) => ({
+    ...g,
+    lessons: (g.lessons || []).filter(
+      (l: any) => l.status === "scheduled" && isStudentActive(l.students),
+    ),
+  }));
+
+  const groupLessonRows = allLessons.filter(
+    (l: any) => Boolean(l.group_class_id) && !isHomeworkOrNotif(l),
+  );
+
+  const groupBuckets = {
+    pending: groupLessonRows.filter(
+      (l: any) => l.status === "pending" && isStudentActive(l.students),
+    ),
+    scheduled: normalizedGroups.filter((g: any) => {
+      const endMs =
+        new Date(g.class_date).getTime() + (g.duration || 60) * 60000;
+      return endMs >= nowMs;
+    }),
+    past: normalizedGroups
+      .filter((g: any) => {
+        const endMs =
+          new Date(g.class_date).getTime() + (g.duration || 60) * 60000;
+        return endMs < nowMs;
+      })
+      .reverse(),
+    canceled: groupLessonRows
+      .filter((l: any) => canceledStatuses.includes(l.status || ""))
+      .reverse(),
+  };
 
   return (
-    <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold text-foreground tracking-tight">
-            Luromart Management Hub
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Manage incoming lesson requests and schedule group classes.
-          </p>
-        </div>
-      </div>
+    <div className="flex-1 w-full max-w-[1920px] mx-auto px-3 sm:px-5 py-3 sm:py-4 flex flex-col lg:h-[calc(100dvh-65px)] lg:overflow-hidden">
       <AdminTabs
-        requests={requests}
-        scheduledIndividual={scheduledIndividual}
-        groupClasses={groupClasses}
-        canceledLessons={canceledLessons}
-        studentDirectory={studentDirectory} // NEW
+        individualBuckets={individualBuckets}
+        groupBuckets={groupBuckets}
+        studentDirectory={studentDirectory}
       />
-      ;
     </div>
   );
 }

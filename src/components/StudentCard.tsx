@@ -20,7 +20,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -63,46 +62,46 @@ export default function StudentCard({ student }: { student: any }) {
     ageString = ` • ${Math.abs(new Date(ageDiffMs).getUTCFullYear() - 1970)} yrs old`;
   }
 
-  // Purely state-driven: If active homework rows exist, the warning is visible.
   const activeHomeworks =
     student.lessons?.filter((l: any) => l.status === "pending_homework") || [];
   const hasHomework = activeHomeworks.length > 0;
 
   return (
     <>
-      <div className="relative flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6 p-5 pt-12 xl:pt-5 border border-border rounded-2xl bg-muted/20 shadow-sm transition-all duration-300">
+      <div className="relative flex flex-col xl:flex-row items-start xl:items-center justify-between gap-5 p-5 border border-border rounded-2xl bg-muted/20 shadow-sm transition-all duration-300">
         {isNavigating && (
           <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px] z-20 flex items-center justify-center rounded-2xl">
             <Loader2 size={24} className="animate-spin text-primary" />
           </div>
         )}
 
-        {/* ABSOLUTE POSITIONED HOMEWORK BADGE IN THE TOP RIGHT */}
-        {hasHomework && (
-          <button
-            onClick={() => setIsHomeworkOpen(true)}
-            className="absolute top-4 right-4 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-full text-xs font-bold transition-colors cursor-pointer shadow-sm animate-pulse"
-          >
-            <AlertCircle size={14} /> {activeHomeworks.length} Active Task
-            {activeHomeworks.length > 1 ? "s" : ""}
-          </button>
-        )}
-
-        <div className="w-full xl:w-auto pr-12">
-          <h3 className="font-bold text-xl text-foreground">
-            {student.name} {student.surname}
-          </h3>
+        <div className="w-full xl:w-auto min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h3 className="font-bold text-xl text-foreground">
+              {student.name} {student.surname}
+            </h3>
+            {hasHomework && (
+              <button
+                type="button"
+                onClick={() => setIsHomeworkOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-full text-xs font-bold transition-colors cursor-pointer shadow-xs shrink-0"
+              >
+                <AlertCircle size={13} /> {activeHomeworks.length} Active Task
+                {activeHomeworks.length > 1 ? "s" : ""}
+              </button>
+            )}
+          </div>
           <p
             className={`text-sm mt-1 flex items-center gap-2 font-medium ${levelStyles.text}`}
           >
             <span
-              className={`inline-block w-2 h-2 rounded-full ${levelStyles.dot}`}
+              className={`inline-block w-2 h-2 rounded-full shrink-0 ${levelStyles.dot}`}
             ></span>
             Level: {student.experience_level} {ageString}
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full xl:w-auto mt-4 xl:mt-0">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full xl:w-auto shrink-0">
           <LessonDialog
             mode="mobile-schedule"
             studentId={student.id}
@@ -118,6 +117,7 @@ export default function StudentCard({ student }: { student: any }) {
           </Link>
 
           <button
+            type="button"
             onClick={() => setIsAlertOpen(true)}
             className="flex items-center justify-center gap-2 h-11 px-5 bg-background hover:bg-destructive/10 text-destructive border border-border transition-colors rounded-xl cursor-pointer shadow-sm text-sm font-bold whitespace-nowrap"
           >
@@ -149,7 +149,6 @@ export default function StudentCard({ student }: { student: any }) {
             </p>
           </div>
           <div className="flex justify-end mt-2">
-            {/* ADDED ?tab=homework to the URL here */}
             <Link
               href={`/dashboard/student/${student.id}?tab=homework`}
               onClick={() => {

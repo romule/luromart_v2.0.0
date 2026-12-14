@@ -11,12 +11,12 @@ import {
   LogOut,
   Loader2,
   Bell,
-  Trash2,
 } from "lucide-react";
 import AuthSheet from "@/components/AuthSheet";
 import { dismissNotificationAction } from "@/actions/lessons";
 import { acknowledgeCanceledAction } from "@/actions/admin";
 import ThemeToggle from "@/components/ThemeToggle";
+import { formatStudioDate, formatStudioTime } from "@/lib/time-utils";
 
 const NotificationMenu = ({
   declinedLessons,
@@ -60,45 +60,56 @@ const NotificationMenu = ({
                 style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
               >
                 {declinedLessons.map((lesson: any) => {
-                  const d = new Date(lesson.lesson_date);
-                  const dateStr = d.toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                  });
-                  const timeStr = d.toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  });
-                  const studentName = Array.isArray(lesson.students)
-                    ? lesson.students[0]?.name
-                    : lesson.students?.name;
+                  const dateStr = formatStudioDate(lesson.lesson_date, "MMM d");
+                  const timeStr = formatStudioTime(lesson.lesson_date);
+                  const studentName =
+                    (Array.isArray(lesson.students)
+                      ? lesson.students[0]?.name
+                      : lesson.students?.name) || "Student";
+
+                  const isGroup =
+                    Boolean(lesson.group_class_id) ||
+                    lesson.lesson_type === "group" ||
+                    lesson.topic?.startsWith("Group Canceled:");
+
+                  const cleanGroupTitle = lesson.topic
+                    ? lesson.topic.replace(/^Group Canceled:\s*/i, "").trim()
+                    : "Group Class";
 
                   let labelText = "Notification:";
+                  let subjectText = `${studentName}'s 1-on-1 Lesson`;
                   let labelColor = "text-foreground";
                   let bgColor = "bg-muted/50 border-border";
 
-                  if (
-                    lesson.status === "declined" ||
-                    lesson.status === "notif_admin_deleted_final"
-                  ) {
-                    labelText =
-                      lesson.status === "declined"
-                        ? "Declined:"
-                        : "Admin Canceled:";
+                  if (lesson.status === "declined") {
+                    labelText = "Declined:";
+                    subjectText = `${studentName}'s 1-on-1 Lesson`;
                     labelColor = "text-destructive";
                     bgColor = "bg-destructive/10 border-destructive/30";
-                  }
-                  if (lesson.status === "canceled") {
-                    labelText = "Parent Canceled:";
+                  } else if (lesson.status === "notif_admin_deleted_final") {
+                    labelText = isGroup
+                      ? "Group Class Canceled:"
+                      : "Admin Canceled:";
+                    subjectText = isGroup
+                      ? `${cleanGroupTitle} (${studentName})`
+                      : `${studentName}'s 1-on-1 Lesson`;
                     labelColor = "text-destructive";
                     bgColor = "bg-destructive/10 border-destructive/30";
-                  }
-                  if (lesson.status === "notif_approved") {
+                  } else if (lesson.status === "canceled") {
+                    labelText = isGroup
+                      ? "Left Group Class:"
+                      : "Parent Canceled:";
+                    subjectText = isGroup
+                      ? `${studentName} — ${cleanGroupTitle}`
+                      : `${studentName}'s 1-on-1 Lesson`;
+                    labelColor = "text-destructive";
+                    bgColor = "bg-destructive/10 border-destructive/30";
+                  } else if (lesson.status === "notif_approved") {
                     labelText = "Approved:";
+                    subjectText = `${studentName}'s 1-on-1 Lesson`;
                     labelColor = "text-emerald-500";
                     bgColor = "bg-emerald-500/10 border-emerald-500/30";
-                  }
-                  if (
+                  } else if (
                     lesson.status === "notif_admin_rescheduled" ||
                     lesson.status === "notif_parent_rescheduled"
                   ) {
@@ -106,6 +117,7 @@ const NotificationMenu = ({
                       lesson.status === "notif_admin_rescheduled"
                         ? "Admin Rescheduled:"
                         : "Parent Rescheduled:";
+                    subjectText = `${studentName}'s 1-on-1 Lesson`;
                     labelColor = "text-amber-500 dark:text-amber-400";
                     bgColor = "bg-amber-500/10 border-amber-500/30";
                   }
@@ -119,7 +131,7 @@ const NotificationMenu = ({
                         <span className={`${labelColor} font-bold`}>
                           {labelText}
                         </span>{" "}
-                        {studentName}'s Lesson
+                        {subjectText}
                       </p>
                       <p className="text-xs text-muted-foreground mb-3">
                         {dateStr} at {timeStr}{" "}
@@ -170,10 +182,12 @@ const NotificationMenu = ({
 
 export default function NavbarClient({
   user,
+  familyName = "",
   declinedLessons = [],
   isAdmin,
 }: any) {
   const pathname = usePathname();
+  const isAdminPage = pathname?.startsWith("/admin");
   const isDashboard =
     pathname?.startsWith("/dashboard") || pathname?.startsWith("/admin");
 
@@ -194,25 +208,49 @@ export default function NavbarClient({
     { name: "Contacts", href: "/contacts" },
   ];
 
+  const roleSubtitle = isAdmin
+    ? "Admin Panel"
+    : familyName
+      ? `${familyName} Family`
+      : "Family";
+
   return (
     <>
       <nav className="theme-dashboard sticky top-0 left-0 w-full border-b border-border bg-background text-foreground z-[50] transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16 items-center">
+        <div
+          className={
+            isAdminPage
+              ? "w-full max-w-[1920px] mx-auto px-3 sm:px-5"
+              : "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+          }
+        >
+          <div className="flex justify-between h-16 items-center gap-3">
+            {/* LOGO SLOT — Strictly locked inside h-16 without resizing anything */}
             <Link
-              href="/"
+              href={user ? (isAdmin ? "/admin" : "/dashboard") : "/"}
               onClick={closeMenu}
-              className="flex items-center gap-2 group"
+              className="flex items-center gap-2.5 group min-w-0 h-10 shrink-0"
             >
-              <Palette className="w-7 h-7 text-primary transition-transform group-hover:scale-105" />
-              <div className="hidden md:flex flex-col justify-center">
-                <span className="font-bold text-xl tracking-tight leading-none text-foreground">
-                  Luromart Studio
-                </span>
-              </div>
+              <Palette className="w-7 h-7 text-primary shrink-0 transition-transform group-hover:scale-105" />
+              {user ? (
+                <div className="flex flex-col justify-center leading-none min-w-0">
+                  <span className="text-[10px] sm:text-[11px] font-semibold tracking-wide text-muted-foreground leading-none whitespace-nowrap">
+                    Luromart Studio Dashboard
+                  </span>
+                  <span className="text-sm sm:text-[15px] font-extrabold tracking-tight text-foreground leading-tight mt-0.5 truncate max-w-[175px] sm:max-w-[260px]">
+                    {roleSubtitle}
+                  </span>
+                </div>
+              ) : (
+                <div className="hidden md:flex flex-col justify-center leading-none">
+                  <span className="font-bold text-xl tracking-tight leading-none text-foreground whitespace-nowrap">
+                    Luromart Studio
+                  </span>
+                </div>
+              )}
             </Link>
 
-            <div className="hidden md:flex items-center gap-2 sm:gap-4">
+            <div className="hidden md:flex items-center gap-2 sm:gap-4 shrink-0">
               {!isDashboard && (
                 <div className="flex items-center gap-6 mr-4">
                   {navLinks.map((link) => (
@@ -226,7 +264,7 @@ export default function NavbarClient({
                   ))}
                   {user && (
                     <Link
-                      href="/dashboard"
+                      href={isAdmin ? "/admin" : "/dashboard"}
                       className="text-sm font-bold text-primary-foreground bg-primary hover:bg-primary/90 px-4 py-2 rounded-md ml-4 transition-colors"
                     >
                       Go to Portal
@@ -292,7 +330,7 @@ export default function NavbarClient({
             </div>
 
             {/* MOBILE HEADER */}
-            <div className="flex items-center gap-2 sm:gap-3 md:hidden">
+            <div className="flex items-center gap-2 sm:gap-3 md:hidden shrink-0">
               {isDashboard && user && (
                 <div className="z-[60]">
                   <NotificationMenu
@@ -334,7 +372,7 @@ export default function NavbarClient({
               ))}
               {user && (
                 <Link
-                  href="/dashboard"
+                  href={isAdmin ? "/admin" : "/dashboard"}
                   onClick={closeMenu}
                   className="w-full mt-4 h-14 bg-primary text-primary-foreground text-lg font-bold flex items-center justify-center rounded-xl shadow-md"
                 >

@@ -43,20 +43,19 @@
    ZONE 1: LANDING PAGE THEME (ARTISTIC)
    ========================================= */
 
-/* ☀️ LIGHT MODE (Artistic - Softened) */
 :root {
-  --background: #fdf5f0; /* Very soft, transparent-feeling off-white peach instead of yellow */
-  --foreground: #3b1c32; /* Plum Violet */
+  --background: #fdf5f0;
+  --foreground: #3b1c32;
   --card: #ffffff;
   --card-foreground: #3b1c32;
   --popover: #ffffff;
   --popover-foreground: #3b1c32;
-  --primary: #ca054d; /* Rosewood */
+  --primary: #ca054d;
   --primary-foreground: #ffffff;
-  --secondary: #a4d4b4; /* Celadon */
+  --secondary: #a4d4b4;
   --secondary-foreground: #3b1c32;
-  --muted: #ffcf9c; /* Apricot Cream */
-  --muted-foreground: #b96d40; /* Cinnamon Wood */
+  --muted: #ffcf9c;
+  --muted-foreground: #b96d40;
   --accent: #ffcf9c;
   --accent-foreground: #3b1c32;
   --destructive: #ef4444;
@@ -67,20 +66,19 @@
   --radius: 0.75rem;
 }
 
-/* 🌙 DARK MODE (Artistic) */
 .dark {
-  --background: #1d1a31; /* Midnight Violet */
+  --background: #1d1a31;
   --foreground: #f4eaec;
-  --card: #4d2d52; /* Blackberry Cream */
+  --card: #4d2d52;
   --card-foreground: #f4eaec;
   --popover: #4d2d52;
   --popover-foreground: #f4eaec;
-  --primary: #f08cae; /* Bubblegum Tint */
+  --primary: #f08cae;
   --primary-foreground: #1d1a31;
-  --secondary: #9a4c95; /* Grape Soda */
+  --secondary: #9a4c95;
   --secondary-foreground: #ffffff;
   --muted: #4d2d52;
-  --muted-foreground: #c1a5a9; /* Lilac Ash */
+  --muted-foreground: #c1a5a9;
   --accent: #9a4c95;
   --accent-foreground: #ffffff;
   --destructive: #9f1239;
@@ -91,12 +89,11 @@
 }
 
 /* =========================================
-   ZONE 2: DASHBOARD THEME (SHADCN RED/TEAL)
+   ZONE 2: DASHBOARD THEME (CRISP CONTRAST)
    ========================================= */
 
-/* ☀️ LIGHT MODE (Dashboard) */
 .theme-dashboard {
-  --background: oklch(1 0 0);
+  --background: oklch(0.968 0.004 106.5);
   --foreground: oklch(0.153 0.006 107.1);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.153 0.006 107.1);
@@ -104,38 +101,37 @@
   --popover-foreground: oklch(0.153 0.006 107.1);
   --primary: oklch(0.505 0.213 27.518);
   --primary-foreground: oklch(0.971 0.013 17.38);
-  --secondary: oklch(0.967 0.001 286.375);
+  --secondary: oklch(0.945 0.004 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.966 0.005 106.5);
-  --muted-foreground: oklch(0.58 0.031 107.3);
-  --accent: oklch(0.966 0.005 106.5);
+  --muted: oklch(0.938 0.006 106.5);
+  --muted-foreground: oklch(0.49 0.02 107.3);
+  --accent: oklch(0.945 0.006 106.5);
   --accent-foreground: oklch(0.228 0.013 107.4);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.93 0.007 106.5);
-  --input: oklch(0.93 0.007 106.5);
-  --ring: oklch(0.737 0.021 106.9);
+  --border: oklch(0.885 0.008 106.5);
+  --input: oklch(0.885 0.008 106.5);
+  --ring: oklch(0.505 0.213 27.518);
   --radius: 0.45rem;
 }
 
-/* 🌙 DARK MODE (Dashboard) */
 .dark .theme-dashboard {
-  --background: oklch(0.153 0.006 107.1);
+  --background: oklch(0.145 0.006 107.1);
   --foreground: oklch(0.988 0.003 106.5);
-  --card: oklch(0.228 0.013 107.4);
+  --card: oklch(0.212 0.012 107.4);
   --card-foreground: oklch(0.988 0.003 106.5);
-  --popover: oklch(0.228 0.013 107.4);
+  --popover: oklch(0.212 0.012 107.4);
   --popover-foreground: oklch(0.988 0.003 106.5);
-  --primary: oklch(0.444 0.177 26.899);
+  --primary: oklch(0.48 0.185 26.899);
   --primary-foreground: oklch(0.971 0.013 17.38);
-  --secondary: oklch(0.274 0.006 286.033);
+  --secondary: oklch(0.265 0.008 286.033);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.286 0.016 107.4);
+  --muted: oklch(0.265 0.014 107.4);
   --muted-foreground: oklch(0.737 0.021 106.9);
-  --accent: oklch(0.286 0.016 107.4);
+  --accent: oklch(0.285 0.016 107.4);
   --accent-foreground: oklch(0.988 0.003 106.5);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
   --ring: oklch(0.58 0.031 107.3);
 }
 

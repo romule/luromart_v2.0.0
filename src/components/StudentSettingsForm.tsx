@@ -13,20 +13,22 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Loader2, AlertTriangle } from "lucide-react";
-import StatusAlert from "@/components/StatusAlert";
+import StatusAlert, { StatusAlertState } from "@/components/StatusAlert";
 
 export default function StudentSettingsForm({
   student,
   isAdmin,
+  onSuccess,
 }: {
   student: any;
   isAdmin: boolean;
+  onSuccess?: () => void;
 }) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [level, setLevel] = useState(student.experience_level || "Beginner");
 
-  const [alert, setAlert] = useState({
+  const [alert, setAlert] = useState<StatusAlertState>({
     isOpen: false,
     status: "success",
     title: "",
@@ -67,8 +69,12 @@ export default function StudentSettingsForm({
   };
 
   const handleClose = () => {
+    const isError = alert.status === "error";
     setAlert((prev) => ({ ...prev, isOpen: false }));
-    router.refresh();
+    if (!isError) {
+      onSuccess?.();
+      router.refresh();
+    }
   };
 
   return (
@@ -130,10 +136,7 @@ export default function StudentSettingsForm({
             Experience Level
           </label>
           {isAdmin ? (
-            <Select
-              value={level}
-              onValueChange={(val: string) => val && setLevel(val)}
-            >
+            <Select value={level} onValueChange={(val) => val && setLevel(val)}>
               <SelectTrigger className="h-10 bg-background text-foreground">
                 <SelectValue placeholder="Select Level" />
               </SelectTrigger>
@@ -168,7 +171,7 @@ export default function StudentSettingsForm({
         </Button>
       </form>
 
-      <StatusAlert {...(alert as any)} onClose={handleClose} />
+      <StatusAlert {...alert} onClose={handleClose} />
     </>
   );
 }

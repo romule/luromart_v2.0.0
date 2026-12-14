@@ -1,18 +1,86 @@
 "use server";
 
-import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
+import { fromZonedTime } from "date-fns-tz";
+import { STUDIO_TIMEZONE, type BusySlot } from "@/lib/time-utils";
+import {
+  requireAdmin,
+  requireAuth,
+  verifyLessonAccess,
+  verifyStudentAccess,
+} from "@/lib/auth";
+
+const DISMISSIBLE_PARENT_NOTIF_STATUSES = [
+  "declined",
+  "notif_approved",
+  "notif_admin_rescheduled",
+  "notif_admin_deleted_final",
+];
+
+function revalidateAllViews(studentId?: string | null) {
+  revalidatePath("/admin");
+  revalidatePath("/dashboard");
+  if (studentId) {
+    revalidatePath(`/dashboard/student/${studentId}`);
+  }
+  revalidatePath("/", "layout");
+}
+
+export async function getBusySlotsForDateAction(
+  dateString: string,
+  excludeLessonId?: string,
+): Promise<{ data: BusySlot[]; error?: string }> {
+  const { supabase, error: authError } = await requireAuth();
+  if (authError) return { error: authError, data: [] };
+
+  if (!dateString || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+    return { error: "Invalid date.", data: [] };
+  }
+
+  const dayStart = fromZonedTime(
+    `${dateString} 00:00:00`,
+    STUDIO_TIMEZONE,
+  ).toISOString();
+
+  const [y, m, d] = dateString.split("-").map(Number);
+  const nextDayUtc = new Date(Date.UTC(y, m - 1, d + 1));
+  const nextDateStr = `${nextDayUtc.getUTCFullYear()}-${String(nextDayUtc.getUTCMonth() + 1).padStart(2, "0")}-${String(nextDayUtc.getUTCDate()).padStart(2, "0")}`;
+
+  const dayEnd = fromZonedTime(
+    `${nextDateStr} 00:00:00`,
+    STUDIO_TIMEZONE,
+  ).toISOString();
+
+  const { data, error } = await supabase.rpc("get_busy_slots_for_day", {
+    p_day_start: dayStart,
+    p_day_end: dayEnd,
+    p_exclude_lesson_id: excludeLessonId || null,
+  });
+
+  if (error) {
+    return { error: "Failed to load availability.", data: [] };
+  }
+
+  return { data: (data || []) as BusySlot[] };
+}
 
 export async function createLessonAction(prevState: any, formData: FormData) {
-  const supabase = await createClient();
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
+
   const studentId = formData.get("student_id") as string;
+  const topic = (formData.get("topic") as string)?.trim();
+  const notes = (formData.get("notes") as string)?.trim() || "";
   const homeworkText = (formData.get("homework") as string)?.trim();
 
-  // 1. Log the actual lesson
+  if (!studentId || !topic) {
+    return { error: "Student and topic are required." };
+  }
+
   const { error } = await supabase.from("lessons").insert({
     student_id: studentId,
-    topic: formData.get("topic") as string,
-    teacher_notes: formData.get("notes") as string,
+    topic,
+    teacher_notes: notes,
     lesson_date: new Date().toISOString(),
     status: "completed",
     lesson_type: "individual",
@@ -20,64 +88,70 @@ export async function createLessonAction(prevState: any, formData: FormData) {
 
   if (error) return { error: "Failed to log lesson." };
 
-  // 2. If homework was typed in, create a dedicated Homework record!
   if (homeworkText) {
     const { error: hwError } = await supabase.from("lessons").insert({
       student_id: studentId,
       topic: "Practice Assignment",
       teacher_notes: homeworkText,
       lesson_date: new Date().toISOString(),
+      duration: 0,
       status: "pending_homework",
       lesson_type: "homework",
     });
 
-    if (!hwError) {
-      await supabase
-        .from("students")
-        .update({ homework_notified: false })
-        .eq("id", studentId);
-    }
+    if (hwError) return { error: hwError.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateAllViews(studentId);
   return null;
 }
 
 export async function assignHomeworkAction(formData: FormData) {
-  const supabase = await createClient();
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
+
   const studentId = formData.get("student_id") as string;
-  const homeworkText = formData.get("homework") as string;
+  const homeworkText = (formData.get("homework") as string)?.trim();
 
-  if (!homeworkText?.trim()) return { error: "Homework text is required." };
+  if (!studentId) return { error: "Student ID is required." };
+  if (!homeworkText) return { error: "Homework text is required." };
 
-  // Create a new active assignment row in the database
   const { error } = await supabase.from("lessons").insert({
     student_id: studentId,
     topic: "Practice Assignment",
-    teacher_notes: homeworkText.trim(),
+    teacher_notes: homeworkText,
     lesson_date: new Date().toISOString(),
+    duration: 0,
     status: "pending_homework",
     lesson_type: "homework",
   });
 
   if (error) return { error: error.message };
 
-  // Trigger the notification dot for the parent
-  await supabase
-    .from("students")
-    .update({ homework_notified: false })
-    .eq("id", studentId);
-
-  revalidatePath("/", "layout");
+  revalidateAllViews(studentId);
   return { success: true };
 }
 
 export async function completeHomeworkAction(formData: FormData) {
-  const supabase = await createClient();
-  const lessonId = formData.get("lesson_id") as string;
-  const studentId = formData.get("student_id") as string;
+  const { supabase, user, isAdmin, error: authError } = await requireAuth();
+  if (authError || !user) return { error: authError || "Unauthorized." };
 
-  // Mark the specific assignment as completed so it drops into history
+  const lessonId = formData.get("lesson_id") as string;
+  const { lesson, error: accessError } = await verifyLessonAccess(
+    supabase,
+    lessonId,
+    user.id,
+    isAdmin,
+  );
+  if (accessError || !lesson) return { error: accessError || "Access denied." };
+
+  if (
+    lesson.status !== "pending_homework" ||
+    lesson.lesson_type !== "homework"
+  ) {
+    return { error: "This item is not an active homework assignment." };
+  }
+
   const { error } = await supabase
     .from("lessons")
     .update({
@@ -88,81 +162,96 @@ export async function completeHomeworkAction(formData: FormData) {
 
   if (error) return { error: error.message };
 
-  // Clear the notification dot
-  await supabase
-    .from("students")
-    .update({ homework_notified: true })
-    .eq("id", studentId);
-
-  revalidatePath("/", "layout");
+  revalidateAllViews(lesson.student_id);
   return { success: true };
 }
 
 export async function deleteHomeworkAction(formData: FormData) {
-  const supabase = await createClient();
-  const lessonId = formData.get("lesson_id") as string;
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
 
-  const { error } = await supabase.from("lessons").delete().eq("id", lessonId);
+  const lessonId = formData.get("lesson_id") as string;
+  if (!lessonId) return { error: "Assignment ID is required." };
+
+  const { data: lesson } = await supabase
+    .from("lessons")
+    .select("student_id")
+    .eq("id", lessonId)
+    .maybeSingle();
+
+  const { error } = await supabase
+    .from("lessons")
+    .delete()
+    .eq("id", lessonId)
+    .eq("lesson_type", "homework");
 
   if (error) return { error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateAllViews(lesson?.student_id);
   return { success: true };
 }
 
 export async function dismissHomeworkNotifAction(formData: FormData) {
-  const studentId = formData.get("student_id") as string;
-  const supabase = await createClient();
+  const { supabase, user, isAdmin, error: authError } = await requireAuth();
+  if (authError || !user) return { error: authError || "Unauthorized." };
 
-  // Simply turn off the notification dot
+  const studentId = formData.get("student_id") as string;
+  const { error: accessError } = await verifyStudentAccess(
+    supabase,
+    studentId,
+    user.id,
+    isAdmin,
+  );
+  if (accessError) return { error: accessError };
+
   await supabase
     .from("students")
     .update({ homework_notified: true })
     .eq("id", studentId);
 
-  revalidatePath("/", "layout");
+  revalidateAllViews(studentId);
   return { success: true };
 }
 
 export async function scheduleLessonAction(formData: FormData) {
-  const supabase = await createClient();
+  const { supabase, user, isAdmin, error: authError } = await requireAuth();
+  if (authError || !user) return { error: authError || "Unauthorized." };
+
   const studentId = formData.get("student_id") as string;
   const utcTimestamp = formData.get("utc_timestamp") as string;
-  const duration = parseInt(formData.get("duration") as string) || 60;
+  const duration = parseInt(formData.get("duration") as string, 10) || 60;
 
-  const newStart = new Date(utcTimestamp).getTime();
-  const newEnd = newStart + duration * 60000;
+  const { error: accessError } = await verifyStudentAccess(
+    supabase,
+    studentId,
+    user.id,
+    isAdmin,
+  );
+  if (accessError) return { error: accessError };
 
-  const { data: existingLessons } = await supabase
-    .from("lessons")
-    .select("id, lesson_date, duration")
-    .in("status", ["scheduled", "pending"]);
+  if (!utcTimestamp || Number.isNaN(new Date(utcTimestamp).getTime())) {
+    return { error: "Invalid lesson date or time." };
+  }
 
-  const { data: groupClasses } = await supabase
-    .from("group_classes")
-    .select("id, class_date, duration");
+  const { data: hasOverlap, error: rpcError } = await supabase.rpc(
+    "check_slot_conflict",
+    {
+      p_start: utcTimestamp,
+      p_duration: duration,
+      p_exclude_lesson_id: null,
+    },
+  );
 
-  const busyBlocks = [
-    ...(existingLessons || []).map((l) => ({
-      start: new Date(l.lesson_date).getTime(),
-      duration: l.duration || 60,
-    })),
-    ...(groupClasses || []).map((g) => ({
-      start: new Date(g.class_date).getTime(),
-      duration: g.duration || 60,
-    })),
-  ];
+  if (rpcError) {
+    return { error: "Failed to check slot availability. Please try again." };
+  }
 
-  const hasOverlap = busyBlocks.some((block) => {
-    const blockEnd = block.start + block.duration * 60000;
-    return newStart < blockEnd && newEnd > block.start;
-  });
-
-  if (hasOverlap)
+  if (hasOverlap) {
     return {
       error:
         "This time slot overlaps with an existing class or pending request.",
     };
+  }
 
   const { data: lastLesson } = await supabase
     .from("lessons")
@@ -172,155 +261,225 @@ export async function scheduleLessonAction(formData: FormData) {
     .limit(1)
     .maybeSingle();
 
-  let nextColorId =
-    lastLesson?.color_id !== null ? (Number(lastLesson?.color_id) + 1) % 10 : 0;
+  const nextColorId =
+    lastLesson?.color_id != null ? (Number(lastLesson.color_id) + 1) % 10 : 0;
 
   const { error } = await supabase.from("lessons").insert({
     student_id: studentId,
     lesson_date: utcTimestamp,
-    duration: duration,
+    duration,
     color_id: nextColorId,
     status: "pending",
+    lesson_type: "individual",
     topic: "Art Lesson",
   });
 
   if (error) return { error: "Failed to schedule lesson. Please try again." };
 
-  revalidatePath("/", "layout");
+  revalidateAllViews(studentId);
   return { success: true };
 }
 
 export async function cancelLessonAction(formData: FormData) {
-  const supabase = await createClient();
+  const { supabase, user, isAdmin, error: authError } = await requireAuth();
+  if (authError || !user) return { error: authError || "Unauthorized." };
+
   const lessonId = formData.get("lesson_id") as string;
+  const { lesson, error: accessError } = await verifyLessonAccess(
+    supabase,
+    lessonId,
+    user.id,
+    isAdmin,
+  );
+  if (accessError || !lesson) return { error: accessError || "Access denied." };
+
+  if (
+    lesson.lesson_type === "homework" ||
+    !["pending", "scheduled"].includes(lesson.status || "")
+  ) {
+    return { error: "This lesson cannot be canceled." };
+  }
+
   const { error } = await supabase
     .from("lessons")
     .update({ status: "canceled" })
     .eq("id", lessonId);
-  if (error) return { error: "Failed to cancel lesson" };
-  revalidatePath("/", "layout");
+
+  if (error) return { error: "Failed to cancel lesson." };
+
+  revalidateAllViews(lesson.student_id);
   return { success: true };
 }
 
 export async function updateLessonTimeAction(formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const isAdmin = user?.email === process.env.ADMIN_EMAIL;
+  const { supabase, user, isAdmin, error: authError } = await requireAuth();
+  if (authError || !user) return { error: authError || "Unauthorized." };
 
   const lessonId = formData.get("lesson_id") as string;
-  const studentId = formData.get("student_id") as string;
   const utcTimestamp = formData.get("utc_timestamp") as string;
-  const duration = parseInt(formData.get("duration") as string) || 60;
+  const duration = parseInt(formData.get("duration") as string, 10) || 60;
+
+  const { lesson, error: accessError } = await verifyLessonAccess(
+    supabase,
+    lessonId,
+    user.id,
+    isAdmin,
+  );
+  if (accessError || !lesson) return { error: accessError || "Access denied." };
+
+  if (
+    lesson.lesson_type === "homework" ||
+    lesson.group_class_id ||
+    !["pending", "scheduled"].includes(lesson.status || "")
+  ) {
+    return { error: "This lesson cannot be rescheduled." };
+  }
 
   let isoString = utcTimestamp;
   if (!isoString) {
     const datePart = formData.get("date_part") as string;
     const newTime = formData.get("time") as string;
-    const localDate = new Date(`${datePart}T${newTime}:00`);
-    isoString = localDate.toISOString();
+    if (!datePart || !newTime) {
+      return { error: "Date and time are required." };
+    }
+    isoString = fromZonedTime(
+      `${datePart} ${newTime}:00`,
+      STUDIO_TIMEZONE,
+    ).toISOString();
   }
 
-  const newStart = new Date(isoString).getTime();
-  const newEnd = newStart + duration * 60000;
+  if (Number.isNaN(new Date(isoString).getTime())) {
+    return { error: "Invalid date or time." };
+  }
 
-  const { data: existingLessons } = await supabase
-    .from("lessons")
-    .select("id, lesson_date, duration")
-    .in("status", ["scheduled", "pending"])
-    .neq("id", lessonId);
+  const { data: hasOverlap, error: rpcError } = await supabase.rpc(
+    "check_slot_conflict",
+    {
+      p_start: isoString,
+      p_duration: duration,
+      p_exclude_lesson_id: lessonId,
+    },
+  );
 
-  const { data: groupClasses } = await supabase
-    .from("group_classes")
-    .select("id, class_date, duration");
+  if (rpcError) {
+    return { error: "Failed to check slot availability. Please try again." };
+  }
 
-  const busyBlocks = [
-    ...(existingLessons || []).map((l) => ({
-      start: new Date(l.lesson_date).getTime(),
-      duration: l.duration || 60,
-    })),
-    ...(groupClasses || []).map((g) => ({
-      start: new Date(g.class_date).getTime(),
-      duration: g.duration || 60,
-    })),
-  ];
-
-  const hasOverlap = busyBlocks.some((block) => {
-    const blockEnd = block.start + block.duration * 60000;
-    return newStart < blockEnd && newEnd > block.start;
-  });
-
-  if (hasOverlap)
+  if (hasOverlap) {
     return {
       error:
         "This new time overlaps with an existing class or pending request.",
     };
+  }
 
   if (isAdmin) {
-    await supabase
+    const { error } = await supabase
       .from("lessons")
       .update({ lesson_date: isoString, duration, status: "scheduled" })
       .eq("id", lessonId);
-    await supabase
-      .from("lessons")
-      .insert({
-        student_id: studentId,
-        lesson_date: isoString,
-        duration: 0,
-        status: "notif_admin_rescheduled",
-        topic: "Notification",
-      });
+    if (error) return { error: error.message || "Failed to update lesson." };
+
+    await supabase.from("lessons").insert({
+      student_id: lesson.student_id,
+      lesson_date: isoString,
+      duration: 0,
+      status: "notif_admin_rescheduled",
+      topic: "Notification",
+    });
   } else {
-    await supabase
+    const { error } = await supabase
       .from("lessons")
       .update({ lesson_date: isoString, duration, status: "pending" })
       .eq("id", lessonId);
-    await supabase
-      .from("lessons")
-      .insert({
-        student_id: studentId,
-        lesson_date: isoString,
-        duration: 0,
-        status: "notif_parent_rescheduled",
-        topic: "Notification",
-      });
+    if (error) return { error: error.message || "Failed to update lesson." };
+
+    await supabase.from("lessons").insert({
+      student_id: lesson.student_id,
+      lesson_date: isoString,
+      duration: 0,
+      status: "notif_parent_rescheduled",
+      topic: "Notification",
+    });
   }
 
-  revalidatePath("/", "layout");
+  revalidateAllViews(lesson.student_id);
   return { success: true };
 }
 
 export async function getAvailableGroupClassesAction() {
-  const supabase = await createClient();
+  const { supabase, error: authError } = await requireAuth();
+  if (authError) return { error: authError };
+
   const now = new Date().toISOString();
   const { data, error } = await supabase
     .from("group_classes")
     .select("*")
     .gt("class_date", now)
     .order("class_date", { ascending: true });
+
   if (error) return { error: "Failed to load group classes." };
   return { data };
 }
 
 export async function joinGroupClassAction(formData: FormData) {
-  const supabase = await createClient();
+  const { supabase, user, isAdmin, error: authError } = await requireAuth();
+  if (authError || !user) return { error: authError || "Unauthorized." };
+
   const studentId = formData.get("student_id") as string;
   const groupId = formData.get("group_class_id") as string;
-  const classDate = formData.get("class_date") as string;
-  const duration = parseInt(formData.get("duration") as string) || 60;
-  const title = formData.get("title") as string;
+
+  const { error: accessError } = await verifyStudentAccess(
+    supabase,
+    studentId,
+    user.id,
+    isAdmin,
+  );
+  if (accessError) return { error: accessError };
+
+  if (!groupId) return { error: "Group class ID is required." };
+
+  const { data: groupClass, error: groupError } = await supabase
+    .from("group_classes")
+    .select("id, title, class_date, duration, max_capacity")
+    .eq("id", groupId)
+    .maybeSingle();
+
+  if (groupError || !groupClass) {
+    return { error: "Group class not found." };
+  }
+
+  if (new Date(groupClass.class_date).getTime() <= Date.now()) {
+    return { error: "This group class has already started." };
+  }
 
   const { data: existingEntry } = await supabase
     .from("lessons")
     .select("id")
     .eq("student_id", studentId)
     .eq("group_class_id", groupId)
-    .single();
-  if (existingEntry)
-    return { error: "This student is already enrolled in this group class." };
+    .in("status", ["scheduled", "pending"])
+    .maybeSingle();
 
-  const newStart = new Date(classDate).getTime();
+  if (existingEntry) {
+    return { error: "This student is already enrolled in this group class." };
+  }
+
+  const { data: enrolledCount, error: countError } = await supabase.rpc(
+    "get_group_class_enrolled_count",
+    { p_group_class_id: groupId },
+  );
+
+  if (countError) {
+    return { error: "Failed to verify class capacity. Please try again." };
+  }
+
+  const maxCapacity = groupClass.max_capacity ?? 10;
+  if ((enrolledCount ?? 0) >= maxCapacity) {
+    return { error: "This group class is full." };
+  }
+
+  const duration = groupClass.duration || 60;
+  const newStart = new Date(groupClass.class_date).getTime();
   const newEnd = newStart + duration * 60000;
 
   const { data: studentLessons } = await supabase
@@ -335,33 +494,49 @@ export async function joinGroupClassAction(formData: FormData) {
       const existingEnd = existingStart + (lesson.duration || 60) * 60000;
       return newStart < existingEnd && newEnd > existingStart;
     });
-    if (hasOverlap)
+    if (hasOverlap) {
       return {
-        error:
-          "This student already has an overlapping individual class at this time.",
+        error: "This student already has an overlapping class at this time.",
       };
+    }
   }
 
-  const { error } = await supabase
-    .from("lessons")
-    .insert({
-      student_id: studentId,
-      group_class_id: groupId,
-      lesson_date: classDate,
-      duration,
-      status: "scheduled",
-      topic: title,
-    });
+  const { error } = await supabase.from("lessons").insert({
+    student_id: studentId,
+    group_class_id: groupClass.id,
+    lesson_date: groupClass.class_date,
+    duration,
+    status: "scheduled",
+    lesson_type: "group",
+    topic: groupClass.title,
+  });
+
   if (error) return { error: "Failed to join class. Please try again." };
 
-  revalidatePath("/", "layout");
+  revalidateAllViews(studentId);
   return { success: true };
 }
 
 export async function dismissNotificationAction(formData: FormData) {
-  const supabase = await createClient();
+  const { supabase, user, isAdmin, error: authError } = await requireAuth();
+  if (authError || !user) return { error: authError || "Unauthorized." };
+
   const lessonId = formData.get("lesson_id") as string;
-  await supabase.from("lessons").delete().eq("id", lessonId);
-  revalidatePath("/", "layout");
+  const { lesson, error: accessError } = await verifyLessonAccess(
+    supabase,
+    lessonId,
+    user.id,
+    isAdmin,
+  );
+  if (accessError || !lesson) return { error: accessError || "Access denied." };
+
+  if (!DISMISSIBLE_PARENT_NOTIF_STATUSES.includes(lesson.status || "")) {
+    return { error: "Only notification items can be dismissed." };
+  }
+
+  const { error } = await supabase.from("lessons").delete().eq("id", lessonId);
+  if (error) return { error: "Failed to dismiss notification." };
+
+  revalidateAllViews(lesson.student_id);
   return { success: true };
 }

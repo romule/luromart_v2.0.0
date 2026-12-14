@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, X, Trash2, Loader2, RotateCcw, CalendarX2 } from "lucide-react";
+import {
+  Check,
+  X,
+  Trash2,
+  Loader2,
+  RotateCcw,
+  CalendarX2,
+  AlertTriangle,
+} from "lucide-react";
 import {
   approveLessonAction,
   declineLessonAction,
@@ -11,6 +19,14 @@ import {
   adminRestoreLessonAction,
   adminPermanentDeleteLessonAction,
 } from "@/actions/admin";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import StatusAlert, { StatusAlertState } from "./StatusAlert";
 
 export function ApproveDeclineButtons({
@@ -65,8 +81,9 @@ export function ApproveDeclineButtons({
   };
 
   const handleClose = () => {
+    const isError = alertState.status === "error";
     setAlertState((prev) => ({ ...prev, isOpen: false }));
-    router.refresh();
+    if (!isError) router.refresh();
   };
 
   return (
@@ -124,8 +141,19 @@ export function ApproveDeclineButtons({
   );
 }
 
-export function AdminCancelLessonButton({ lessonId }: { lessonId: string }) {
+export function AdminCancelLessonButton({
+  lessonId,
+  studentName,
+  lessonDate,
+  lessonTime,
+}: {
+  lessonId: string;
+  studentName?: string;
+  lessonDate?: string;
+  lessonTime?: string;
+}) {
   const router = useRouter();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [alertState, setAlertState] = useState<StatusAlertState>({
     isOpen: false,
@@ -134,50 +162,98 @@ export function AdminCancelLessonButton({ lessonId }: { lessonId: string }) {
     message: "",
   });
 
+  const handleConfirmCancel = async () => {
+    setIsSubmitting(true);
+    const formData = new FormData();
+    formData.append("lesson_id", lessonId);
+    const result = await adminCancelLessonAction(formData);
+    setIsSubmitting(false);
+
+    if (result?.error) {
+      setAlertState({
+        isOpen: true,
+        status: "error",
+        title: "Failed",
+        message: result.error,
+      });
+    } else {
+      setConfirmOpen(false);
+      setAlertState({
+        isOpen: true,
+        status: "canceled",
+        title: "Canceled",
+        message: "Lesson moved to Trash Can.",
+      });
+    }
+  };
+
   const handleClose = () => {
+    const isError = alertState.status === "error";
     setAlertState((prev) => ({ ...prev, isOpen: false }));
-    router.refresh();
+    if (!isError) router.refresh();
   };
 
   return (
     <>
-      <form
-        className="ml-auto w-full sm:w-auto flex justify-end"
-        action={async (formData) => {
-          setIsSubmitting(true);
-          const result = await adminCancelLessonAction(formData);
-          setIsSubmitting(false);
-          if (result?.error)
-            setAlertState({
-              isOpen: true,
-              status: "error",
-              title: "Failed",
-              message: result.error,
-            });
-          else
-            setAlertState({
-              isOpen: true,
-              status: "canceled",
-              title: "Canceled",
-              message: "Lesson moved to Trash Can.",
-            });
-        }}
-      >
-        <input type="hidden" name="lesson_id" value={lessonId} />
+      <div className="ml-auto w-full sm:w-auto flex justify-end">
         <button
-          type="submit"
+          type="button"
+          onClick={() => setConfirmOpen(true)}
           disabled={isSubmitting}
           className="flex items-center justify-center gap-2 w-full sm:w-auto p-3 sm:px-5 bg-destructive/10 hover:bg-destructive text-destructive hover:text-white rounded-xl transition-all cursor-pointer disabled:opacity-50 font-bold text-sm shadow-sm border border-destructive/20"
           title="Cancel Lesson"
         >
-          {isSubmitting ? (
-            <Loader2 size={20} className="animate-spin" />
-          ) : (
-            <CalendarX2 size={20} />
-          )}
+          <CalendarX2 size={20} />
           <span className="hidden sm:inline">Cancel Lesson</span>
         </button>
-      </form>
+      </div>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="theme-dashboard sm:max-w-md p-6 bg-background border-border text-foreground z-[60]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive text-xl font-bold">
+              <AlertTriangle size={22} /> Cancel Approved Lesson?
+            </DialogTitle>
+            <DialogDescription className="pt-2 text-sm text-muted-foreground leading-relaxed">
+              Are you sure you want to cancel{" "}
+              <strong className="text-foreground">
+                {studentName ? `${studentName}'s` : "this"} 1-on-1 lesson
+              </strong>
+              {lessonDate && lessonTime
+                ? ` on ${lessonDate} at ${lessonTime}`
+                : ""}
+              ? It will be moved to the Trash Can (you can still restore it from
+              there).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 mt-4 w-full">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmOpen(false)}
+              disabled={isSubmitting}
+              className="w-full sm:flex-1 border-border hover:bg-muted text-foreground cursor-pointer"
+            >
+              Keep Lesson
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmCancel}
+              disabled={isSubmitting}
+              className="w-full sm:flex-1 bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer font-bold"
+            >
+              {isSubmitting ? (
+                <Loader2 size={16} className="animate-spin mr-2" />
+              ) : (
+                <CalendarX2 size={16} className="mr-2" />
+              )}
+              {isSubmitting ? "Canceling..." : "Yes, Cancel"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <StatusAlert {...alertState} onClose={handleClose} />
     </>
   );
@@ -200,8 +276,9 @@ export function AdminTrashButtons({
   });
 
   const handleClose = () => {
+    const isError = alertState.status === "error";
     setAlertState((prev) => ({ ...prev, isOpen: false }));
-    router.refresh();
+    if (!isError) router.refresh();
   };
 
   const isParentCanceled = status?.startsWith("canceled");
@@ -290,8 +367,17 @@ export function AdminTrashButtons({
   );
 }
 
-export function DeleteGroupButton({ classId }: { classId: string }) {
+export function DeleteGroupButton({
+  classId,
+  classTitle,
+  enrolledCount = 0,
+}: {
+  classId: string;
+  classTitle?: string;
+  enrolledCount?: number;
+}) {
   const router = useRouter();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [alertState, setAlertState] = useState<StatusAlertState>({
     isOpen: false,
@@ -300,49 +386,105 @@ export function DeleteGroupButton({ classId }: { classId: string }) {
     message: "",
   });
 
-  const handleClose = () => {
+  const handleConfirmDelete = async () => {
+    setIsSubmitting(true);
+    const formData = new FormData();
+    formData.append("class_id", classId);
+    const result = await deleteGroupClassAction(formData);
+    setIsSubmitting(false);
+
+    if (result?.error) {
+      setAlertState({
+        isOpen: true,
+        status: "error",
+        title: "Failed to Delete",
+        message: result.error,
+      });
+    } else {
+      setConfirmOpen(false);
+      setAlertState({
+        isOpen: true,
+        status: "canceled",
+        title: "Group Class Deleted",
+        message:
+          enrolledCount > 0
+            ? `Group class removed and ${enrolledCount} enrolled student${enrolledCount > 1 ? "s were" : " was"} notified.`
+            : "Group class removed.",
+      });
+    }
+  };
+
+  const handleCloseAlert = () => {
+    const isError = alertState.status === "error";
     setAlertState((prev) => ({ ...prev, isOpen: false }));
-    router.refresh();
+    if (!isError) router.refresh();
   };
 
   return (
     <>
-      <form
-        action={async (formData) => {
-          setIsSubmitting(true);
-          const result = await deleteGroupClassAction(formData);
-          setIsSubmitting(false);
-          if (result?.error)
-            setAlertState({
-              isOpen: true,
-              status: "error",
-              title: "Failed to Delete",
-              message: result.error,
-            });
-          else
-            setAlertState({
-              isOpen: true,
-              status: "canceled",
-              title: "Deleted",
-              message: "Group class removed.",
-            });
-        }}
+      <button
+        type="button"
+        onClick={() => setConfirmOpen(true)}
+        disabled={isSubmitting}
+        className="p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive rounded-md transition-colors cursor-pointer disabled:opacity-50"
+        title="Delete Group Class"
       >
-        <input type="hidden" name="class_id" value={classId} />
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive rounded-md transition-colors cursor-pointer disabled:opacity-50"
-          title="Delete Group Class"
-        >
-          {isSubmitting ? (
-            <Loader2 size={18} className="animate-spin" />
-          ) : (
-            <Trash2 size={18} />
+        <Trash2 size={18} />
+      </button>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="theme-dashboard sm:max-w-md p-6 bg-background border-border text-foreground z-[60]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive text-xl font-bold">
+              <AlertTriangle size={22} /> Delete Group Class?
+            </DialogTitle>
+            <DialogDescription className="pt-2 text-sm text-muted-foreground leading-relaxed">
+              Are you sure you want to permanently delete{" "}
+              <strong className="text-foreground">
+                {classTitle || "this group class"}
+              </strong>
+              ? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+
+          {enrolledCount > 0 && (
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs font-semibold leading-relaxed">
+              Warning: {enrolledCount} student
+              {enrolledCount > 1 ? "s are" : " is"} currently enrolled. Deleting
+              this class will remove their enrollment and send a cancellation
+              notice to their parent
+              {enrolledCount > 1 ? "s" : ""}.
+            </div>
           )}
-        </button>
-      </form>
-      <StatusAlert {...alertState} onClose={handleClose} />
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 mt-2 w-full">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmOpen(false)}
+              disabled={isSubmitting}
+              className="w-full sm:flex-1 border-border hover:bg-muted text-foreground cursor-pointer"
+            >
+              Keep Class
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmDelete}
+              disabled={isSubmitting}
+              className="w-full sm:flex-1 bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer font-bold"
+            >
+              {isSubmitting ? (
+                <Loader2 size={16} className="animate-spin mr-2" />
+              ) : (
+                <Trash2 size={16} className="mr-2" />
+              )}
+              {isSubmitting ? "Deleting..." : "Yes, Delete"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <StatusAlert {...alertState} onClose={handleCloseAlert} />
     </>
   );
 }
