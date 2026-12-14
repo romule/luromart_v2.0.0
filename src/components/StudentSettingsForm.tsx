@@ -13,25 +13,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Loader2, AlertTriangle } from "lucide-react";
-import StatusAlert from "@/components/StatusAlert";
+import { useStatusAlert } from "@/components/StatusAlert";
 
 export default function StudentSettingsForm({
   student,
   isAdmin,
+  onSuccess,
 }: {
   student: any;
   isAdmin: boolean;
+  onSuccess?: () => void;
 }) {
   const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [level, setLevel] = useState(student.experience_level || "Beginner");
-
-  const [alert, setAlert] = useState({
-    isOpen: false,
-    status: "success",
-    title: "",
-    message: "",
-  });
 
   const handleSubmit = async (formData: FormData) => {
     setIsSubmitting(true);
@@ -41,134 +37,121 @@ export default function StudentSettingsForm({
     try {
       const res = await updateStudentAction(formData);
       if (res?.error) {
-        setAlert({
-          isOpen: true,
+        showAlert({
           status: "error",
-          title: "Error",
+          title: "Save Failed",
           message: res.error,
         });
       } else {
-        setAlert({
-          isOpen: true,
+        onSuccess?.();
+        showAlert({
           status: "success",
-          title: "Saved",
-          message: "Profile updated successfully.",
+          title: "Profile Saved",
+          message: `Updated ${formData.get("name") || student.name}'s profile details successfully.`,
+          onClose: () => router.refresh(),
         });
       }
     } catch (err: any) {
-      setAlert({
-        isOpen: true,
+      showAlert({
         status: "error",
-        title: "Error",
-        message: err.message,
+        title: "System Error",
+        message: err.message || "Could not update profile.",
       });
     }
     setIsSubmitting(false);
   };
 
-  const handleClose = () => {
-    setAlert((prev) => ({ ...prev, isOpen: false }));
-    router.refresh();
-  };
-
   return (
-    <>
-      <form
-        action={handleSubmit}
-        className="bg-card p-6 md:p-8 rounded-2xl border border-border shadow-sm space-y-6"
-      >
-        {isAdmin && (
-          <div className="col-span-1 md:col-span-2 bg-amber-500/10 border border-amber-500/30 p-4 rounded-xl flex gap-3 items-start text-amber-700 dark:text-amber-400 shadow-sm">
-            <AlertTriangle size={20} className="shrink-0 mt-0.5" />
-            <p className="text-sm font-semibold leading-relaxed">
-              Warning: Changing the Name or Date of Birth will alter this
-              profile permanently for both the studio and the parent.
-            </p>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label className="text-sm font-medium text-foreground mb-1 block">
-              First Name
-            </label>
-            <Input
-              name="name"
-              defaultValue={student.name}
-              required
-              className="bg-background border-input text-foreground"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium text-foreground mb-1 block">
-              Last Name (Surname)
-            </label>
-            <Input
-              name="surname"
-              defaultValue={student.surname}
-              required
-              className="bg-background border-input text-foreground"
-            />
-          </div>
+    <form
+      action={handleSubmit}
+      className="bg-card p-6 md:p-8 rounded-2xl border border-border shadow-sm space-y-6"
+    >
+      {isAdmin && (
+        <div className="col-span-1 md:col-span-2 bg-amber-500/10 border border-amber-500/30 p-4 rounded-xl flex gap-3 items-start text-amber-700 dark:text-amber-400 shadow-sm">
+          <AlertTriangle size={20} className="shrink-0 mt-0.5" />
+          <p className="text-sm font-semibold leading-relaxed">
+            Warning: Changing the Name or Date of Birth will alter this profile
+            permanently for both the studio and the parent.
+          </p>
         </div>
+      )}
 
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
           <label className="text-sm font-medium text-foreground mb-1 block">
-            Date of Birth
+            First Name
           </label>
           <Input
-            type="date"
-            name="date_of_birth"
-            defaultValue={student.date_of_birth}
+            name="name"
+            defaultValue={student.name}
             required
-            className="bg-background border-input text-foreground cursor-pointer"
+            className="bg-background border-input text-foreground"
           />
         </div>
-
         <div>
           <label className="text-sm font-medium text-foreground mb-1 block">
-            Experience Level
+            Last Name (Surname)
           </label>
-          {isAdmin ? (
-            <Select
-              value={level}
-              onValueChange={(val: string) => val && setLevel(val)}
-            >
-              <SelectTrigger className="h-10 bg-background text-foreground">
-                <SelectValue placeholder="Select Level" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Beginner">Beginner</SelectItem>
-                <SelectItem value="Intermediate">Intermediate</SelectItem>
-                <SelectItem value="Advanced">Advanced</SelectItem>
-              </SelectContent>
-            </Select>
-          ) : (
-            <>
-              <Input
-                name="experience_level"
-                value={student.experience_level}
-                readOnly
-                className="bg-muted text-muted-foreground font-bold border-transparent select-none focus-visible:ring-0"
-              />
-              <p className="text-xs text-muted-foreground mt-2 italic">
-                Only an administrator can alter the child's experience level.
-              </p>
-            </>
-          )}
+          <Input
+            name="surname"
+            defaultValue={student.surname}
+            required
+            className="bg-background border-input text-foreground"
+          />
         </div>
+      </div>
 
-        <Button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full sm:w-auto mt-4 px-8 py-6 md:py-4 text-base bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer shadow-md"
-        >
-          {isSubmitting ? <Loader2 className="animate-spin mr-2" /> : null} Save
-          Changes
-        </Button>
-      </form>
+      <div>
+        <label className="text-sm font-medium text-foreground mb-1 block">
+          Date of Birth
+        </label>
+        <Input
+          type="date"
+          name="date_of_birth"
+          defaultValue={student.date_of_birth}
+          required
+          className="bg-background border-input text-foreground cursor-pointer"
+        />
+      </div>
 
-      <StatusAlert {...(alert as any)} onClose={handleClose} />
-    </>
+      <div>
+        <label className="text-sm font-medium text-foreground mb-1 block">
+          Experience Level
+        </label>
+        {isAdmin ? (
+          <Select value={level} onValueChange={(val) => val && setLevel(val)}>
+            <SelectTrigger className="w-full h-10 bg-background text-foreground">
+              <SelectValue>{level}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Beginner">Beginner</SelectItem>
+              <SelectItem value="Intermediate">Intermediate</SelectItem>
+              <SelectItem value="Advanced">Advanced</SelectItem>
+            </SelectContent>
+          </Select>
+        ) : (
+          <>
+            <Input
+              name="experience_level"
+              value={student.experience_level}
+              readOnly
+              className="bg-muted text-muted-foreground font-bold border-transparent select-none focus-visible:ring-0"
+            />
+            <p className="text-xs text-muted-foreground mt-2 italic">
+              Only an administrator can alter the child's experience level.
+            </p>
+          </>
+        )}
+      </div>
+
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        className="w-full sm:w-auto mt-4 px-8 py-6 md:py-4 text-base bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer shadow-md"
+      >
+        {isSubmitting ? <Loader2 className="animate-spin mr-2" /> : null} Save
+        Changes
+      </Button>
+    </form>
   );
 }

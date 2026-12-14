@@ -2,6 +2,7 @@
 
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
+import { isAdminEmail } from "@/lib/auth";
 
 export async function addStudentAction(formData: FormData) {
   const supabase = await createClient();
@@ -15,23 +16,44 @@ export async function addStudentAction(formData: FormData) {
   const surname = formData.get("surname") as string;
   const dob = formData.get("date_of_birth") as string;
 
-  // Default to Beginner, but Admin can edit it later
   const experienceLevel =
     (formData.get("experience_level") as string) || "Beginner";
 
-  const { error } = await supabase.from("students").insert([
-    {
-      parent_id: user.id,
-      name: studentName,
-      surname: surname,
-      date_of_birth: dob,
-      experience_level: experienceLevel,
-    },
-  ]);
+  const { data: created, error } = await supabase
+    .from("students")
+    .insert([
+      {
+        parent_id: user.id,
+        name: studentName,
+        surname: surname,
+        date_of_birth: dob,
+        experience_level: experienceLevel,
+      },
+    ])
+    .select("id")
+    .single();
 
   if (error) throw new Error(error.message);
 
+  if (created?.id && !isAdminEmail(user.email)) {
+    const { error: notifError } = await supabase.rpc(
+      "create_admin_notification",
+      {
+        p_student_id: created.id,
+        p_status: "notif_new_student",
+        p_lesson_date: new Date().toISOString(),
+        p_lesson_type: "individual",
+        p_topic: "New Student Registered",
+      },
+    );
+    if (notifError) {
+      console.error("[addStudentAction notif]", notifError.message);
+    }
+  }
+
   revalidatePath("/dashboard");
+  revalidatePath("/admin");
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -49,6 +71,8 @@ export async function softDeleteStudentAction(studentId: string) {
 
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard");
+  revalidatePath("/admin");
+  revalidatePath("/", "layout");
 }
 
 export async function restoreStudentAction(studentId: string) {
@@ -65,6 +89,8 @@ export async function restoreStudentAction(studentId: string) {
 
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard");
+  revalidatePath("/admin");
+  revalidatePath("/", "layout");
 }
 
 export async function permanentlyDeleteStudentAction(studentId: string) {
@@ -81,6 +107,8 @@ export async function permanentlyDeleteStudentAction(studentId: string) {
 
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard");
+  revalidatePath("/admin");
+  revalidatePath("/", "layout");
 }
 
 export async function updateStudentAction(formData: FormData) {
@@ -96,20 +124,18 @@ export async function updateStudentAction(formData: FormData) {
   const dob = formData.get("date_of_birth") as string;
   const experienceLevel = formData.get("experience_level") as string;
 
-  const isAdmin = user.email === process.env.ADMIN_EMAIL;
+  const isAdmin = isAdminEmail(user.email);
 
-  let updateData: any = {
+  const updateData: Record<string, any> = {
     name,
     surname,
     date_of_birth: dob,
   };
 
-  // Only allow experience level to be updated if the user is an admin
   if (isAdmin && experienceLevel) {
     updateData.experience_level = experienceLevel;
   }
 
-  // Ensure normal parents can only update their own children
   const matchQuery = isAdmin
     ? { id: studentId }
     : { id: studentId, parent_id: user.id };
@@ -122,5 +148,6 @@ export async function updateStudentAction(formData: FormData) {
   if (error) return { error: error.message };
 
   revalidatePath("/dashboard");
+  revalidatePath("/admin");
   return { success: true };
 }

@@ -1,6 +1,7 @@
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 import ParentTabs from "@/components/ParentTabs";
+import { isAdminEmail } from "@/lib/auth";
 
 export default async function DashboardPage({
   searchParams,
@@ -14,8 +15,7 @@ export default async function DashboardPage({
 
   if (!user) redirect("/");
 
-  const adminEmail = process.env.ADMIN_EMAIL;
-  if (adminEmail && user.email === adminEmail) {
+  if (isAdminEmail(user.email)) {
     redirect("/admin");
   }
 
@@ -50,13 +50,14 @@ export default async function DashboardPage({
   const nowMs = Date.now();
   const upcomingAll = allLessons
     .filter((l: any) => {
-      // EXCLUDE HOMEWORK AND CANCELED LESSONS FROM THE SCHEDULE CALENDAR
       if (
+        !l.status ||
         l.status === "completed" ||
         l.status === "declined" ||
         l.status.includes("canceled") ||
         l.status.startsWith("notif_") ||
-        l.status === "pending_homework"
+        l.status === "pending_homework" ||
+        l.lesson_type === "homework"
       )
         return false;
 
@@ -73,18 +74,7 @@ export default async function DashboardPage({
   const upcomingGroup = upcomingAll.filter((l: any) => l.group_class_id);
 
   return (
-    <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-bold text-foreground tracking-tight">
-            {lastName ? `${lastName} Family Dashboard` : "Family Dashboard"}
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Manage your children and art class bookings here.
-          </p>
-        </div>
-      </div>
-
+    <div className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col">
       <ParentTabs
         activeStudents={activeStudents}
         deletedStudents={deletedStudents}

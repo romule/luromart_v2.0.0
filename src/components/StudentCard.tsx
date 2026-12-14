@@ -20,12 +20,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useStatusAlert } from "@/components/StatusAlert";
 
 export default function StudentCard({ student }: { student: any }) {
   const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
@@ -33,10 +34,24 @@ export default function StudentCard({ student }: { student: any }) {
 
   const confirmDelete = async () => {
     setIsDeleting(true);
-    await softDeleteStudentAction(student.id);
-    setIsAlertOpen(false);
-    setIsDeleting(false);
-    router.refresh();
+    try {
+      await softDeleteStudentAction(student.id);
+      setIsAlertOpen(false);
+      showAlert({
+        status: "canceled",
+        title: "Profile Moved to Trash",
+        message: `${student.name} has been moved to your Trash Can. You can restore them anytime.`,
+        onClose: () => router.refresh(),
+      });
+    } catch (err: any) {
+      showAlert({
+        status: "error",
+        title: "Action Failed",
+        message: err?.message || "Could not remove student profile.",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const getLevelStyles = (level: string) => {
@@ -63,65 +78,73 @@ export default function StudentCard({ student }: { student: any }) {
     ageString = ` • ${Math.abs(new Date(ageDiffMs).getUTCFullYear() - 1970)} yrs old`;
   }
 
-  // Purely state-driven: If active homework rows exist, the warning is visible.
   const activeHomeworks =
     student.lessons?.filter((l: any) => l.status === "pending_homework") || [];
   const hasHomework = activeHomeworks.length > 0;
 
   return (
     <>
-      <div className="relative flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6 p-5 pt-12 xl:pt-5 border border-border rounded-2xl bg-muted/20 shadow-sm transition-all duration-300">
+      <div className="relative grid grid-cols-1 md:grid-cols-[1fr_180px] gap-4 md:gap-6 p-5 border border-border rounded-2xl bg-muted/20 shadow-sm transition-all duration-300 items-stretch">
         {isNavigating && (
           <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px] z-20 flex items-center justify-center rounded-2xl">
             <Loader2 size={24} className="animate-spin text-primary" />
           </div>
         )}
 
-        {/* ABSOLUTE POSITIONED HOMEWORK BADGE IN THE TOP RIGHT */}
-        {hasHomework && (
-          <button
-            onClick={() => setIsHomeworkOpen(true)}
-            className="absolute top-4 right-4 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-full text-xs font-bold transition-colors cursor-pointer shadow-sm animate-pulse"
-          >
-            <AlertCircle size={14} /> {activeHomeworks.length} Active Task
-            {activeHomeworks.length > 1 ? "s" : ""}
-          </button>
-        )}
+        {/* LEFT COLUMN: Student Info + Big Schedule Lesson Button Underneath */}
+        <div className="flex flex-col justify-between gap-4 min-w-0">
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h3 className="font-bold text-xl text-foreground leading-tight">
+                {student.name} {student.surname}
+              </h3>
+              {hasHomework && (
+                <button
+                  type="button"
+                  onClick={() => setIsHomeworkOpen(true)}
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded-full text-xs font-bold transition-colors cursor-pointer shadow-xs shrink-0"
+                >
+                  <AlertCircle size={13} /> {activeHomeworks.length} Active Task
+                  {activeHomeworks.length > 1 ? "s" : ""}
+                </button>
+              )}
+            </div>
+            <p
+              className={`text-sm mt-1 flex items-center gap-2 font-medium ${levelStyles.text}`}
+            >
+              <span
+                className={`inline-block w-2 h-2 rounded-full shrink-0 ${levelStyles.dot}`}
+              ></span>
+              Level: {student.experience_level} {ageString}
+            </p>
+          </div>
 
-        <div className="w-full xl:w-auto pr-12">
-          <h3 className="font-bold text-xl text-foreground">
-            {student.name} {student.surname}
-          </h3>
-          <p
-            className={`text-sm mt-1 flex items-center gap-2 font-medium ${levelStyles.text}`}
-          >
-            <span
-              className={`inline-block w-2 h-2 rounded-full ${levelStyles.dot}`}
-            ></span>
-            Level: {student.experience_level} {ageString}
-          </p>
+          <div className="w-full">
+            <LessonDialog
+              mode="mobile-schedule"
+              studentId={student.id}
+              studentName={student.name}
+              triggerClassName="w-full h-11 px-6 bg-primary text-primary-foreground rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-primary/90 active:scale-[0.99] transition-all shadow-sm cursor-pointer whitespace-nowrap"
+            />
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full xl:w-auto mt-4 xl:mt-0">
-          <LessonDialog
-            mode="mobile-schedule"
-            studentId={student.id}
-            studentName={student.name}
-          />
-
+        {/* RIGHT COLUMN: Two Symmetrical Stacked Action Buttons */}
+        <div className="grid grid-cols-2 md:grid-cols-1 gap-3 md:gap-2.5 md:border-l md:border-border/70 md:pl-6 content-between">
           <Link
             href={`/dashboard/student/${student.id}`}
             onClick={() => setIsNavigating(true)}
-            className="flex items-center justify-center gap-2 h-11 px-5 bg-background hover:bg-muted text-foreground border border-border transition-colors rounded-xl cursor-pointer shadow-sm text-sm font-bold whitespace-nowrap"
+            className="flex items-center justify-center gap-2 h-11 w-full px-4 bg-background hover:bg-muted text-foreground border border-border transition-colors rounded-xl cursor-pointer shadow-sm text-sm font-bold whitespace-nowrap"
           >
-            <FileText size={18} /> History & Info
+            <FileText size={16} /> Details
           </Link>
 
           <button
+            type="button"
             onClick={() => setIsAlertOpen(true)}
-            className="flex items-center justify-center gap-2 h-11 px-5 bg-background hover:bg-destructive/10 text-destructive border border-border transition-colors rounded-xl cursor-pointer shadow-sm text-sm font-bold whitespace-nowrap"
+            className="flex items-center justify-center gap-2 h-11 w-full px-4 bg-background hover:bg-destructive/10 text-destructive border border-border transition-colors rounded-xl cursor-pointer shadow-sm text-sm font-bold whitespace-nowrap"
           >
-            <Trash2 size={18} /> Remove
+            <Trash2 size={16} /> Remove
           </button>
         </div>
       </div>
@@ -144,12 +167,11 @@ export default function StudentCard({ student }: { student: any }) {
               active assignment(s).
             </p>
             <p className="text-sm text-muted-foreground mt-2">
-              Head over to their profile's Homework tab to view the details and
-              mark them as completed!
+              Head over to their Details → Homework tab to view the assignment
+              and mark it as completed!
             </p>
           </div>
           <div className="flex justify-end mt-2">
-            {/* ADDED ?tab=homework to the URL here */}
             <Link
               href={`/dashboard/student/${student.id}?tab=homework`}
               onClick={() => {
@@ -174,7 +196,8 @@ export default function StudentCard({ student }: { student: any }) {
             <DialogDescription className="pt-2 text-base text-muted-foreground">
               Are you sure you want to remove{" "}
               <strong className="text-foreground">{student.name}</strong> from
-              your active roster? This will cancel their upcoming classes.
+              your active roster? This will hide their upcoming classes until
+              restored.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 w-full">
