@@ -11,6 +11,7 @@ import {
   Paintbrush,
   Images,
   Mail,
+  BookOpen,
   BookOpenCheck,
   User,
   Users,
@@ -36,6 +37,7 @@ import {
 } from "@/components/AdminActionButtons";
 import AdminGroupClassForm from "@/components/AdminGroupClassForm";
 import AdminStudentsDirectory from "@/components/AdminStudentsDirectory";
+import AdminHomeworkDirectory from "@/components/AdminHomeworkDirectory";
 import {
   Dialog,
   DialogContent,
@@ -63,7 +65,7 @@ type WebsitePage =
   | "portfolio"
   | "contacts"
   | null;
-type SchoolSection = "lessons" | "directory" | null;
+type SchoolSection = "lessons" | "homework" | "directory" | null;
 type LessonCategory = "individual" | "group" | null;
 type LessonStatus = "pending" | "scheduled" | "past" | "canceled" | null;
 
@@ -461,9 +463,14 @@ function SectionActivityBanner({
 }) {
   if (notifs.length === 0) return null;
 
+  const dismissibleIds = notifs
+    .filter((n) => n.status === "canceled" || n.status.startsWith("notif_"))
+    .map((n) => n.id);
+
   const describeNotif = (n: AdminNotifItem) => {
     const s = Array.isArray(n.students) ? n.students[0] : n.students;
     const name = s?.name || "Student";
+    if (n.status === "pending") return `${name} has a pending request`;
     if (n.status === "notif_parent_new_lesson")
       return `${name} requested a new 1-on-1`;
     if (n.status === "notif_parent_rescheduled")
@@ -488,26 +495,28 @@ function SectionActivityBanner({
           className="text-destructive shrink-0 animate-pulse"
         />
         <span className="font-bold text-foreground shrink-0">
-          {notifs.length} new {notifs.length === 1 ? "update" : "updates"}:
+          {notifs.length} {notifs.length === 1 ? "alert" : "alerts"}:
         </span>
         <span className="text-muted-foreground truncate">
           {notifs.slice(0, 2).map(describeNotif).join(" • ")}
           {notifs.length > 2 ? ` +${notifs.length - 2} more` : ""}
         </span>
       </div>
-      <button
-        type="button"
-        disabled={isClearing}
-        onClick={() => onMarkSeen(notifs.map((n) => n.id))}
-        className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-background hover:bg-muted border border-border text-foreground font-bold cursor-pointer shrink-0 disabled:opacity-50"
-      >
-        {isClearing ? (
-          <Loader2 size={12} className="animate-spin" />
-        ) : (
-          <CheckCheck size={12} />
-        )}
-        Mark seen
-      </button>
+      {dismissibleIds.length > 0 && (
+        <button
+          type="button"
+          disabled={isClearing}
+          onClick={() => onMarkSeen(dismissibleIds)}
+          className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-background hover:bg-muted border border-border text-foreground font-bold cursor-pointer shrink-0 disabled:opacity-50"
+        >
+          {isClearing ? (
+            <Loader2 size={12} className="animate-spin" />
+          ) : (
+            <CheckCheck size={12} />
+          )}
+          Mark seen
+        </button>
+      )}
     </div>
   );
 }
@@ -516,6 +525,7 @@ export default function AdminTabs({
   individualBuckets,
   groupBuckets,
   studentDirectory,
+  homeworkItems = [],
   adminNotifications = [],
   initialNav,
 }: {
@@ -532,6 +542,7 @@ export default function AdminTabs({
     canceled: any[];
   };
   studentDirectory: any[];
+  homeworkItems?: any[];
   adminNotifications?: AdminNotifItem[];
   initialNav?: {
     pillar?: string;
@@ -549,7 +560,7 @@ export default function AdminTabs({
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
   const [isClearingNotifs, setIsClearingNotifs] = useState(false);
 
-  // Sync deep-link clicks from the Ring Bell ("Open")
+  // Sync deep-link clicks from the Ring Bell ("Open" / "Review")
   useEffect(() => {
     if (!initialNav?.pillar) return;
     if (
@@ -561,6 +572,7 @@ export default function AdminTabs({
     }
     if (
       initialNav.section === "lessons" ||
+      initialNav.section === "homework" ||
       initialNav.section === "directory"
     ) {
       setSchoolSection(initialNav.section);
@@ -592,15 +604,13 @@ export default function AdminTabs({
     initialNav?.status,
   ]);
 
-  // Live bubbling alert counts across School & all sub-groups
   const alerts = useMemo(
     () => computeSchoolAlertCounts(adminNotifications),
     [adminNotifications],
   );
 
-  // Helper to grab the notifications belonging to the currently open sub-tab
   const getNotifsFor = (filter: {
-    section: "lessons" | "directory";
+    section: "lessons" | "homework" | "directory";
     category?: "individual" | "group";
     status?: "pending" | "scheduled" | "canceled";
   }) =>
@@ -620,7 +630,6 @@ export default function AdminTabs({
     router.refresh();
   };
 
-  // Visually merge consecutive back-to-back 1-on-1 lessons
   const mergedIndividual = useMemo(
     () => ({
       pending: mergeConsecutiveLessons(individualBuckets.pending, {
@@ -638,7 +647,6 @@ export default function AdminTabs({
     [individualBuckets],
   );
 
-  // Progressive Mac Finder column collapsing
   const isPillarCollapsed =
     (pillar === "school" && schoolSection !== null) ||
     (pillar === "website" && websitePage !== null);
@@ -761,7 +769,6 @@ export default function AdminTabs({
   );
 
   const renderRightContent = () => {
-    // 0. BLANK ROOT CANVAS
     if (!pillar) {
       return (
         <div className="flex-1 flex flex-col items-center justify-center text-center p-8 animate-in fade-in duration-300">
@@ -792,7 +799,6 @@ export default function AdminTabs({
       );
     }
 
-    // 1. WEBSITE PILLAR (No tracking for now)
     if (pillar === "website") {
       if (!websitePage) {
         return (
@@ -849,7 +855,6 @@ export default function AdminTabs({
       );
     }
 
-    // 2. STORE PILLAR (Empty placeholder for now)
     if (pillar === "store") {
       return (
         <div className="flex-1 flex flex-col items-center justify-center text-center p-8 animate-in fade-in duration-200">
@@ -865,7 +870,6 @@ export default function AdminTabs({
       );
     }
 
-    // 3. SCHOOL PILLAR (Full live tracking)
     if (pillar === "school") {
       if (!schoolSection) {
         return (
@@ -875,11 +879,45 @@ export default function AdminTabs({
             </div>
             <h2 className="text-xl font-bold text-foreground">Art School</h2>
             <p className="text-sm text-muted-foreground mt-2 max-w-sm">
-              Pick <strong className="text-foreground">Lessons</strong> to
-              review schedules and requests, or{" "}
-              <strong className="text-foreground">Student Directory</strong> to
-              manage profiles and homework.
+              Pick <strong className="text-foreground">Lessons</strong>,{" "}
+              <strong className="text-foreground">Homework</strong>, or{" "}
+              <strong className="text-foreground">Student Directory</strong>{" "}
+              from the left column.
             </p>
+          </div>
+        );
+      }
+
+      if (schoolSection === "homework") {
+        const hwNotifs = getNotifsFor({ section: "homework" });
+        const activeCount = homeworkItems.filter(
+          (h) => h.status === "pending_homework",
+        ).length;
+        return (
+          <div className="flex flex-col flex-1 min-h-0 gap-4 animate-in fade-in duration-200">
+            <div className="shrink-0 flex items-center justify-between pb-4 border-b border-border gap-3">
+              <div className="flex items-center gap-2">
+                <BookOpen size={20} className="text-primary" />
+                <h2 className="font-bold text-xl text-foreground">Homework</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                  {activeCount} Active
+                </span>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-muted text-muted-foreground">
+                  {homeworkItems.length} Total
+                </span>
+              </div>
+            </div>
+            <SectionActivityBanner
+              notifs={hwNotifs}
+              onMarkSeen={handleMarkSectionSeen}
+              isClearing={isClearingNotifs}
+            />
+            <AdminHomeworkDirectory
+              homeworkItems={homeworkItems}
+              students={studentDirectory}
+            />
           </div>
         );
       }
@@ -1233,6 +1271,18 @@ export default function AdminTabs({
             </button>
             <button
               type="button"
+              onClick={() => handleSelectSchoolSection("homework")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                schoolSection === "homework"
+                  ? "bg-primary/15 text-primary border-primary/30"
+                  : "bg-card text-muted-foreground border-border"
+              }`}
+            >
+              <BookOpen size={14} /> Homework
+              <AlertBadge count={alerts.homeworkTotal} />
+            </button>
+            <button
+              type="button"
               onClick={() => handleSelectSchoolSection("directory")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
                 schoolSection === "directory"
@@ -1437,7 +1487,7 @@ export default function AdminTabs({
           </div>
         </div>
 
-        {/* COLUMN 2B: SCHOOL SECTIONS (Lessons / Student Directory) */}
+        {/* COLUMN 2B: SCHOOL SECTIONS (Lessons / Homework / Student Directory) */}
         <div
           className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
             pillar === "school"
@@ -1508,6 +1558,40 @@ export default function AdminTabs({
                     }`}
                   />
                 </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectSchoolSection("homework")}
+              title={
+                alerts.homeworkTotal > 0
+                  ? `Homework (${alerts.homeworkTotal} new)`
+                  : "Homework"
+              }
+              className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
+                isSchoolSectionCollapsed
+                  ? "justify-center px-0"
+                  : "justify-between px-3.5"
+              } ${
+                schoolSection === "homework"
+                  ? "bg-primary/12 text-primary font-bold shadow-xs"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span className="relative">
+                  <BookOpen size={18} className="shrink-0" />
+                  {isSchoolSectionCollapsed && (
+                    <RailDot count={alerts.homeworkTotal} />
+                  )}
+                </span>
+                {!isSchoolSectionCollapsed && (
+                  <span className="text-sm truncate">Homework</span>
+                )}
+              </span>
+              {!isSchoolSectionCollapsed && (
+                <AlertBadge count={alerts.homeworkTotal} />
               )}
             </button>
 

@@ -51,7 +51,7 @@ import {
   getSlotAvailability,
   type BusySlot,
 } from "@/lib/time-utils";
-import StatusAlert, { StatusAlertState } from "./StatusAlert";
+import { useStatusAlert } from "./StatusAlert";
 import {
   InfoViewProvider,
   InfoViewBox,
@@ -132,8 +132,15 @@ export default function LessonDialog(props: any) {
   );
 }
 
-function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
+function LessonDialogContent({
+  lesson,
+  mode,
+  studentId,
+  studentName,
+  triggerClassName,
+}: any) {
   const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const { bindInfo, clearHint } = useInfoView();
 
   const segments: any[] =
@@ -164,13 +171,6 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
   const [selectedDuration, setSelectedDuration] = useState<string>("60");
   const [busySlots, setBusySlots] = useState<BusySlot[]>([]);
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
-
-  const [alertState, setAlertState] = useState<StatusAlertState>({
-    isOpen: false,
-    status: "success",
-    title: "",
-    message: "",
-  });
 
   const isCancelingWholeBlock = isMergedBlock && selectedSessionKey === "ALL";
   const activeSegmentIndex = isCancelingWholeBlock
@@ -294,14 +294,19 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
     return `Session ${activeSegmentIndex + 1}: ${formatStudioTimeRange(seg.lesson_date, seg.duration)} (${seg.duration || 60}m)`;
   };
 
-  const closeAlert = () => {
-    const isError = alertState.status === "error";
-    setAlertState((prev) => ({ ...prev, isOpen: false }));
-    if (!isError) {
-      setOpen(false);
-      clearHint();
-      router.refresh();
-    }
+  const finishWithAlert = (
+    status: "success" | "canceled",
+    title: string,
+    message: string,
+  ) => {
+    setOpen(false);
+    clearHint();
+    showAlert({
+      status,
+      title,
+      message,
+      onClose: () => router.refresh(),
+    });
   };
 
   const handleSelectGroupPath = async () => {
@@ -641,84 +646,39 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
     );
 
     return (
-      <>
-        <Dialog
-          open={open}
-          onOpenChange={(val) => {
-            setOpen(val);
-            clearHint();
-            if (val) {
-              loadSegmentIntoForm(0);
-            }
-          }}
-        >
-          <DialogTrigger className={cardClasses}>
-            {studentName ? (
-              <div className="flex items-stretch w-full">
-                <div
-                  className={`w-1/4 min-w-[84px] p-3 flex flex-col justify-center items-center border-r ${
-                    isOngoing
-                      ? "border-indigo-200 dark:border-indigo-500/30"
-                      : isGroupClass
-                        ? "border-violet-400/40 bg-violet-500/15"
-                        : isPending
-                          ? "border-slate-200 dark:border-slate-700 bg-slate-100/30 dark:bg-slate-800/30"
-                          : palette.border + " bg-black/5 dark:bg-white/5"
-                  }`}
+      <Dialog
+        open={open}
+        onOpenChange={(val) => {
+          setOpen(val);
+          clearHint();
+          if (val) {
+            loadSegmentIntoForm(0);
+          }
+        }}
+      >
+        <DialogTrigger className={cardClasses}>
+          {studentName ? (
+            <div className="flex items-stretch w-full">
+              <div
+                className={`w-1/4 min-w-[84px] p-3 flex flex-col justify-center items-center border-r ${
+                  isOngoing
+                    ? "border-indigo-200 dark:border-indigo-500/30"
+                    : isGroupClass
+                      ? "border-violet-400/40 bg-violet-500/15"
+                      : isPending
+                        ? "border-slate-200 dark:border-slate-700 bg-slate-100/30 dark:bg-slate-800/30"
+                        : palette.border + " bg-black/5 dark:bg-white/5"
+                }`}
+              >
+                <p
+                  className={`font-extrabold text-xs sm:text-sm text-center truncate w-full ${isOngoing ? "text-indigo-800 dark:text-indigo-200" : activePalette.text}`}
+                  title={studentName}
                 >
-                  <p
-                    className={`font-extrabold text-xs sm:text-sm text-center truncate w-full ${isOngoing ? "text-indigo-800 dark:text-indigo-200" : activePalette.text}`}
-                    title={studentName}
-                  >
-                    {studentName}
-                  </p>
-                </div>
-                <div className="flex-1 flex justify-between items-center gap-3 w-3/4 p-3 sm:p-4">
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    {isGroupClass && lesson.topic && (
-                      <p className="text-xs font-bold text-foreground truncate">
-                        {lesson.topic}
-                      </p>
-                    )}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p
-                        className={`font-bold text-sm ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
-                      >
-                        {isOngoing ? "ONGOING" : lessonDateStr}
-                      </p>
-                      {isMergedBlock && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                          {segments.length} back-to-back
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <Clock
-                        size={12}
-                        className={`${isOngoing ? "text-indigo-500 dark:text-indigo-400 animate-pulse" : activePalette.accent}`}
-                      />
-                      <p
-                        className={`text-xs font-medium ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
-                      >
-                        {lessonTimeRangeStr}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-1.5 shrink-0">
-                    {lesson.duration > 0 && (
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isOngoing ? "bg-indigo-200 dark:bg-indigo-500/30 text-indigo-800 dark:text-indigo-200" : activePalette.badge}`}
-                      >
-                        {lesson.duration}m
-                      </span>
-                    )}
-                    {statusPill}
-                  </div>
-                </div>
+                  {studentName}
+                </p>
               </div>
-            ) : (
-              <div className="flex justify-between items-center gap-3 w-full p-4">
-                <div className="flex flex-col gap-0.5 text-left min-w-0">
+              <div className="flex-1 flex justify-between items-center gap-3 w-3/4 p-3 sm:p-4">
+                <div className="flex flex-col gap-0.5 min-w-0">
                   {isGroupClass && lesson.topic && (
                     <p className="text-xs font-bold text-foreground truncate">
                       {lesson.topic}
@@ -736,7 +696,7 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5 mt-0.5">
+                  <div className="flex items-center gap-1 mt-0.5">
                     <Clock
                       size={12}
                       className={`${isOngoing ? "text-indigo-500 dark:text-indigo-400 animate-pulse" : activePalette.accent}`}
@@ -759,339 +719,367 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
                   {statusPill}
                 </div>
               </div>
-            )}
-          </DialogTrigger>
-
-          <DialogContent
-            className={`theme-dashboard ${isGroupClass || isCancelingWholeBlock ? "sm:max-w-md" : "sm:max-w-3xl"} w-[95%] p-6 max-h-[90vh] overflow-y-auto rounded-xl bg-background border-border text-foreground`}
-          >
-            <DialogHeader>
-              <DialogTitle className="text-xl font-bold mb-2 flex items-center gap-2">
-                {isGroupClass ? (
-                  <>
-                    <Users size={20} className="text-violet-500" /> Group Class
-                    Details
-                  </>
-                ) : (
-                  <>
-                    <User size={20} className="text-primary" /> Manage 1-on-1
-                    Lesson
-                  </>
-                )}
-              </DialogTitle>
-            </DialogHeader>
-
-            {isGroupClass ? (
-              <div className="space-y-5 pt-1">
-                <div className="p-4 rounded-xl bg-violet-500/10 border border-violet-500/30 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-bold text-base text-foreground flex items-center gap-2">
-                      <Users size={16} className="text-violet-500" />
-                      {lesson.topic || "Group Class"}
-                    </p>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
-                      Confirmed
-                    </span>
-                  </div>
-                  <p className="text-sm text-foreground/90 font-medium">
-                    {formatStudioDate(lesson.lesson_date, "EEE, MMM d, yyyy")} •{" "}
-                    {lessonTimeRangeStr} ({lesson.duration || 60}m)
+            </div>
+          ) : (
+            <div className="flex justify-between items-center gap-3 w-full p-4">
+              <div className="flex flex-col gap-0.5 text-left min-w-0">
+                {isGroupClass && lesson.topic && (
+                  <p className="text-xs font-bold text-foreground truncate">
+                    {lesson.topic}
                   </p>
-                  <p className="text-xs text-muted-foreground pt-1">
-                    Group classes follow a fixed studio schedule and cannot be
-                    rescheduled individually.
+                )}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p
+                    className={`font-bold text-sm ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
+                  >
+                    {isOngoing ? "ONGOING" : lessonDateStr}
+                  </p>
+                  {isMergedBlock && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                      {segments.length} back-to-back
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <Clock
+                    size={12}
+                    className={`${isOngoing ? "text-indigo-500 dark:text-indigo-400 animate-pulse" : activePalette.accent}`}
+                  />
+                  <p
+                    className={`text-xs font-medium ${isOngoing ? "text-indigo-700 dark:text-indigo-300" : activePalette.text}`}
+                  >
+                    {lessonTimeRangeStr}
                   </p>
                 </div>
-
-                <form
-                  action={async (formData) => {
-                    if (isSubmitting) return;
-                    setIsSubmitting(true);
-                    formData.append("lesson_id", lesson.id);
-                    formData.append("student_id", studentId);
-                    const result = await cancelLessonAction(formData);
-                    setIsSubmitting(false);
-                    if (result?.error)
-                      setAlertState({
-                        isOpen: true,
-                        status: "error",
-                        title: "Error",
-                        message: result.error,
-                      });
-                    else
-                      setAlertState({
-                        isOpen: true,
-                        status: "canceled",
-                        title: "Canceled",
-                        message: "Removed from this group class.",
-                      });
-                  }}
-                >
-                  <Button
-                    type="submit"
-                    variant="destructive"
-                    disabled={isSubmitting}
-                    className="w-full h-11 rounded-xl cursor-pointer"
-                  >
-                    <CalendarX2 size={16} className="mr-2" />
-                    {isSubmitting ? "Wait..." : "Leave Group Class"}
-                  </Button>
-                </form>
               </div>
-            ) : (
-              <>
-                {isMergedBlock && (
-                  <div className="space-y-1.5 pb-3 border-b border-border">
-                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                      Select session to change or cancel
-                    </label>
-                    <Select
-                      value={selectedSessionKey}
-                      onValueChange={(val) =>
-                        val && handleSessionDropdownChange(val)
-                      }
-                    >
-                      <SelectTrigger className="w-full h-10 rounded-xl bg-background font-medium text-foreground">
-                        <SelectValue>{getSelectedSessionLabel()}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {segments.map((seg, idx) => (
-                          <SelectItem key={seg.id} value={String(idx)}>
-                            Session {idx + 1}:{" "}
-                            {formatStudioTimeRange(
-                              seg.lesson_date,
-                              seg.duration,
-                            )}{" "}
-                            ({seg.duration || 60}m)
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="ALL">
-                          Entire Block (Cancel all {segments.length} sessions)
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+              <div className="flex flex-col items-end gap-1.5 shrink-0">
+                {lesson.duration > 0 && (
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isOngoing ? "bg-indigo-200 dark:bg-indigo-500/30 text-indigo-800 dark:text-indigo-200" : activePalette.badge}`}
+                  >
+                    {lesson.duration}m
+                  </span>
                 )}
+                {statusPill}
+              </div>
+            </div>
+          )}
+        </DialogTrigger>
 
-                {isCancelingWholeBlock ? (
-                  <div className="space-y-4 pt-2">
-                    <div className="p-4 rounded-xl bg-destructive/5 border border-destructive/25 space-y-2">
-                      <p className="text-sm font-bold text-foreground">
-                        {lessonDateStr} • {lessonTimeRangeStr} (
-                        {lesson.duration}m total)
-                      </p>
-                      <ul className="space-y-1 text-xs text-muted-foreground">
-                        {segments.map((seg, idx) => (
-                          <li key={seg.id}>
-                            Session {idx + 1}:{" "}
-                            {formatStudioTimeRange(
-                              seg.lesson_date,
-                              seg.duration,
-                            )}{" "}
-                            ({seg.duration || 60}m)
-                          </li>
-                        ))}
-                      </ul>
+        <DialogContent
+          className={`theme-dashboard ${isGroupClass || isCancelingWholeBlock ? "sm:max-w-md" : "sm:max-w-3xl"} w-[95%] p-6 max-h-[90vh] overflow-y-auto rounded-xl bg-background border-border text-foreground`}
+        >
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold mb-2 flex items-center gap-2">
+              {isGroupClass ? (
+                <>
+                  <Users size={20} className="text-violet-500" /> Group Class
+                  Details
+                </>
+              ) : (
+                <>
+                  <User size={20} className="text-primary" /> Manage 1-on-1
+                  Lesson
+                </>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+
+          {isGroupClass ? (
+            <div className="space-y-5 pt-1">
+              <div className="p-4 rounded-xl bg-violet-500/10 border border-violet-500/30 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-base text-foreground flex items-center gap-2">
+                    <Users size={16} className="text-violet-500" />
+                    {lesson.topic || "Group Class"}
+                  </p>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                    Confirmed
+                  </span>
+                </div>
+                <p className="text-sm text-foreground/90 font-medium">
+                  {formatStudioDate(lesson.lesson_date, "EEE, MMM d, yyyy")} •{" "}
+                  {lessonTimeRangeStr} ({lesson.duration || 60}m)
+                </p>
+                <p className="text-xs text-muted-foreground pt-1">
+                  Group classes follow a fixed studio schedule and cannot be
+                  rescheduled individually.
+                </p>
+              </div>
+
+              <form
+                action={async (formData) => {
+                  if (isSubmitting) return;
+                  setIsSubmitting(true);
+                  formData.append("lesson_id", lesson.id);
+                  formData.append("student_id", studentId);
+                  const result = await cancelLessonAction(formData);
+                  setIsSubmitting(false);
+                  if (result?.error)
+                    showAlert({
+                      status: "error",
+                      title: "Action Failed",
+                      message: result.error,
+                    });
+                  else
+                    finishWithAlert(
+                      "canceled",
+                      "Left Group Class",
+                      `Removed from "${lesson.topic || "Group Class"}" on ${lessonDateStr}. The studio has been notified.`,
+                    );
+                }}
+              >
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={isSubmitting}
+                  className="w-full h-11 rounded-xl cursor-pointer"
+                >
+                  <CalendarX2 size={16} className="mr-2" />
+                  {isSubmitting ? "Wait..." : "Leave Group Class"}
+                </Button>
+              </form>
+            </div>
+          ) : (
+            <>
+              {isMergedBlock && (
+                <div className="space-y-1.5 pb-3 border-b border-border">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                    Select session to change or cancel
+                  </label>
+                  <Select
+                    value={selectedSessionKey}
+                    onValueChange={(val) =>
+                      val && handleSessionDropdownChange(val)
+                    }
+                  >
+                    <SelectTrigger className="w-full h-10 rounded-xl bg-background font-medium text-foreground">
+                      <SelectValue>{getSelectedSessionLabel()}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {segments.map((seg, idx) => (
+                        <SelectItem key={seg.id} value={String(idx)}>
+                          Session {idx + 1}:{" "}
+                          {formatStudioTimeRange(seg.lesson_date, seg.duration)}{" "}
+                          ({seg.duration || 60}m)
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="ALL">
+                        Entire Block (Cancel all {segments.length} sessions)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {isCancelingWholeBlock ? (
+                <div className="space-y-4 pt-2">
+                  <div className="p-4 rounded-xl bg-destructive/5 border border-destructive/25 space-y-2">
+                    <p className="text-sm font-bold text-foreground">
+                      {lessonDateStr} • {lessonTimeRangeStr} ({lesson.duration}m
+                      total)
+                    </p>
+                    <ul className="space-y-1 text-xs text-muted-foreground">
+                      {segments.map((seg, idx) => (
+                        <li key={seg.id}>
+                          Session {idx + 1}:{" "}
+                          {formatStudioTimeRange(seg.lesson_date, seg.duration)}{" "}
+                          ({seg.duration || 60}m)
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <form
+                    action={async () => {
+                      if (isSubmitting) return;
+                      setIsSubmitting(true);
+                      let result: any = null;
+                      for (const id of allMergedIds) {
+                        const fd = new FormData();
+                        fd.append("lesson_id", id);
+                        fd.append("student_id", studentId);
+                        result = await cancelLessonAction(fd);
+                        if (result?.error) break;
+                      }
+                      setIsSubmitting(false);
+                      if (result?.error)
+                        showAlert({
+                          status: "error",
+                          title: "Cancellation Failed",
+                          message: result.error,
+                        });
+                      else
+                        finishWithAlert(
+                          "canceled",
+                          "Sessions Canceled",
+                          `Canceled all ${segments.length} back-to-back sessions on ${lessonDateStr}. The studio has been notified.`,
+                        );
+                    }}
+                  >
+                    <Button
+                      type="submit"
+                      variant="destructive"
+                      disabled={isSubmitting}
+                      className="w-full h-11 rounded-xl cursor-pointer font-bold"
+                    >
+                      <CalendarX2 size={16} className="mr-2" />
+                      {isSubmitting
+                        ? "Wait..."
+                        : `Cancel Entire Block (${segments.length} Sessions)`}
+                    </Button>
+                  </form>
+                </div>
+              ) : (
+                <>
+                  <div className="flex gap-3 pb-4 mb-2 border-b border-border">
+                    <div
+                      className="flex-1"
+                      {...bindInfo({
+                        title: "Save New Schedule",
+                        text: isMergedBlock
+                          ? `Reschedules Session ${activeSegmentIndex + 1} and notifies the studio for approval.`
+                          : "Reschedules this lesson and notifies the studio for approval.",
+                        tone: "info",
+                      })}
+                    >
+                      <Button
+                        type="submit"
+                        form={`update-form-${activeSegment.id}`}
+                        disabled={
+                          isSubmitting ||
+                          isLoadingSlots ||
+                          !selectedDate ||
+                          !selectedTime
+                        }
+                        className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-11 rounded-xl shadow-md cursor-pointer"
+                      >
+                        {isSubmitting
+                          ? "Wait..."
+                          : isMergedBlock
+                            ? `Update Session ${activeSegmentIndex + 1}`
+                            : "Update Details"}
+                      </Button>
                     </div>
-
                     <form
-                      action={async () => {
+                      action={async (formData) => {
                         if (isSubmitting) return;
                         setIsSubmitting(true);
-                        let result: any = null;
-                        for (const id of allMergedIds) {
-                          const fd = new FormData();
-                          fd.append("lesson_id", id);
-                          fd.append("student_id", studentId);
-                          result = await cancelLessonAction(fd);
-                          if (result?.error) break;
-                        }
+                        formData.append("lesson_id", activeSegment.id);
+                        formData.append("student_id", studentId);
+                        const result = await cancelLessonAction(formData);
                         setIsSubmitting(false);
                         if (result?.error)
-                          setAlertState({
-                            isOpen: true,
+                          showAlert({
                             status: "error",
-                            title: "Error",
+                            title: "Cancellation Failed",
                             message: result.error,
                           });
                         else
-                          setAlertState({
-                            isOpen: true,
-                            status: "canceled",
-                            title: "Canceled",
-                            message: `All ${segments.length} back-to-back sessions have been canceled.`,
-                          });
+                          finishWithAlert(
+                            "canceled",
+                            "Lesson Canceled",
+                            `Canceled the lesson on ${lessonDateStr} (${formatStudioTimeRange(activeSegment.lesson_date, activeSegment.duration)}). The studio has been notified.`,
+                          );
                       }}
+                      className="flex-1"
+                      {...bindInfo({
+                        title: isMergedBlock
+                          ? `Cancel Session ${activeSegmentIndex + 1}`
+                          : "Cancel Lesson",
+                        text: "Cancels this booking and frees the time slot immediately.",
+                        tone: "warning",
+                      })}
                     >
                       <Button
                         type="submit"
                         variant="destructive"
                         disabled={isSubmitting}
-                        className="w-full h-11 rounded-xl cursor-pointer font-bold"
+                        className="w-full h-11 rounded-xl cursor-pointer"
                       >
                         <CalendarX2 size={16} className="mr-2" />
-                        {isSubmitting
-                          ? "Wait..."
-                          : `Cancel Entire Block (${segments.length} Sessions)`}
+                        {isMergedBlock
+                          ? `Cancel Session ${activeSegmentIndex + 1}`
+                          : "Cancel"}
                       </Button>
                     </form>
                   </div>
-                ) : (
-                  <>
-                    <div className="flex gap-3 pb-4 mb-2 border-b border-border">
-                      <div
-                        className="flex-1"
-                        {...bindInfo({
-                          title: "Save New Schedule",
-                          text: isMergedBlock
-                            ? `Reschedules Session ${activeSegmentIndex + 1} and notifies the studio for approval.`
-                            : "Reschedules this lesson and notifies the studio for approval.",
-                          tone: "info",
-                        })}
-                      >
-                        <Button
-                          type="submit"
-                          form={`update-form-${activeSegment.id}`}
-                          disabled={
-                            isSubmitting ||
-                            isLoadingSlots ||
-                            !selectedDate ||
-                            !selectedTime
-                          }
-                          className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-11 rounded-xl shadow-md cursor-pointer"
-                        >
-                          {isSubmitting
-                            ? "Wait..."
-                            : isMergedBlock
-                              ? `Update Session ${activeSegmentIndex + 1}`
-                              : "Update Details"}
-                        </Button>
-                      </div>
-                      <form
-                        action={async (formData) => {
-                          if (isSubmitting) return;
-                          setIsSubmitting(true);
-                          formData.append("lesson_id", activeSegment.id);
-                          formData.append("student_id", studentId);
-                          const result = await cancelLessonAction(formData);
-                          setIsSubmitting(false);
-                          if (result?.error)
-                            setAlertState({
-                              isOpen: true,
-                              status: "error",
-                              title: "Error",
-                              message: result.error,
-                            });
-                          else
-                            setAlertState({
-                              isOpen: true,
-                              status: "canceled",
-                              title: "Canceled",
-                              message: "Lesson has been canceled.",
-                            });
-                        }}
-                        className="flex-1"
-                        {...bindInfo({
-                          title: isMergedBlock
-                            ? `Cancel Session ${activeSegmentIndex + 1}`
-                            : "Cancel Lesson",
-                          text: "Cancels this booking and frees the time slot immediately.",
-                          tone: "warning",
-                        })}
-                      >
-                        <Button
-                          type="submit"
-                          variant="destructive"
-                          disabled={isSubmitting}
-                          className="w-full h-11 rounded-xl cursor-pointer"
-                        >
-                          <CalendarX2 size={16} className="mr-2" />
-                          {isMergedBlock
-                            ? `Cancel Session ${activeSegmentIndex + 1}`
-                            : "Cancel"}
-                        </Button>
-                      </form>
-                    </div>
 
-                    <form
-                      id={`update-form-${activeSegment.id}`}
-                      action={async (formData) => {
-                        if (isSubmitting || !selectedDate || !selectedTime)
-                          return;
-                        setIsSubmitting(true);
-                        try {
-                          formData.append("lesson_id", activeSegment.id);
-                          formData.append("student_id", studentId);
-                          formData.append(
-                            "date_part",
-                            format(selectedDate, "yyyy-MM-dd"),
+                  <form
+                    id={`update-form-${activeSegment.id}`}
+                    action={async (formData) => {
+                      if (isSubmitting || !selectedDate || !selectedTime)
+                        return;
+                      setIsSubmitting(true);
+                      try {
+                        formData.append("lesson_id", activeSegment.id);
+                        formData.append("student_id", studentId);
+                        formData.append(
+                          "date_part",
+                          format(selectedDate, "yyyy-MM-dd"),
+                        );
+                        formData.append("time", selectedTime);
+                        formData.append("duration", selectedDuration);
+                        formData.append(
+                          "utc_timestamp",
+                          createUtcTimestamp(selectedDate, selectedTime),
+                        );
+                        const result = await updateLessonTimeAction(formData);
+                        if (result?.error)
+                          showAlert({
+                            status: "error",
+                            title: "Schedule Conflict",
+                            message: result.error,
+                          });
+                        else
+                          finishWithAlert(
+                            "success",
+                            "Schedule Updated",
+                            `Moved to ${format(selectedDate, "EEE, MMM d")} (${formatSlotRange12h(selectedTime, selectedDurationNum)}). Pending studio confirmation.`,
                           );
-                          formData.append("time", selectedTime);
-                          formData.append("duration", selectedDuration);
-                          formData.append(
-                            "utc_timestamp",
-                            createUtcTimestamp(selectedDate, selectedTime),
-                          );
-                          const result = await updateLessonTimeAction(formData);
-                          if (result?.error)
-                            setAlertState({
-                              isOpen: true,
-                              status: "error",
-                              title: "Conflict",
-                              message: result.error,
-                            });
-                          else
-                            setAlertState({
-                              isOpen: true,
-                              status: "success",
-                              title: "Updated!",
-                              message: "Schedule changed.",
-                            });
-                        } finally {
-                          setIsSubmitting(false);
-                        }
-                      }}
-                      className="space-y-6 pt-2"
-                    >
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-                        <div className="flex flex-col gap-4">
-                          <div
-                            className="flex flex-col gap-2.5"
-                            {...bindInfo({
-                              title: "Lesson Date",
-                              text: "Choose a future studio date (Atlantic Time) to check open slots.",
-                              tone: "info",
-                            })}
-                          >
-                            <label className="h-5 text-sm font-semibold flex items-center gap-2 text-foreground leading-none">
-                              <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
-                              <span>Update Date</span>
-                            </label>
-                            <div className="flex justify-center border border-border rounded-xl p-2 bg-muted/50 shadow-sm">
-                              <Calendar
-                                mode="single"
-                                selected={selectedDate}
-                                onSelect={handleDateSelect}
-                                disabled={isDateInPast}
-                                className="bg-transparent cursor-pointer text-foreground"
-                              />
-                            </div>
+                      } finally {
+                        setIsSubmitting(false);
+                      }
+                    }}
+                    className="space-y-6 pt-2"
+                  >
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                      <div className="flex flex-col gap-4">
+                        <div
+                          className="flex flex-col gap-2.5"
+                          {...bindInfo({
+                            title: "Lesson Date",
+                            text: "Choose a future studio date (Atlantic Time) to check open slots.",
+                            tone: "info",
+                          })}
+                        >
+                          <label className="h-5 text-sm font-semibold flex items-center gap-2 text-foreground leading-none">
+                            <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <span>Update Date</span>
+                          </label>
+                          <div className="flex justify-center border border-border rounded-xl p-2 bg-muted/50 shadow-sm">
+                            <Calendar
+                              mode="single"
+                              selected={selectedDate}
+                              onSelect={handleDateSelect}
+                              disabled={isDateInPast}
+                              className="bg-transparent cursor-pointer text-foreground"
+                            />
                           </div>
-                          {selectedDate &&
-                            renderDurationAndInfoBox("Update Duration")}
                         </div>
-
-                        {selectedDate && renderTimeGrid("Update Time")}
+                        {selectedDate &&
+                          renderDurationAndInfoBox("Update Duration")}
                       </div>
-                    </form>
-                  </>
-                )}
-              </>
-            )}
-          </DialogContent>
-        </Dialog>
-        <StatusAlert {...alertState} onClose={closeAlert} />
-      </>
+
+                      {selectedDate && renderTimeGrid("Update Time")}
+                    </div>
+                  </form>
+                </>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     );
   }
 
@@ -1104,299 +1092,292 @@ function LessonDialogContent({ lesson, mode, studentId, studentName }: any) {
           : "Book a Lesson";
 
     return (
-      <>
-        <Dialog
-          open={open}
-          onOpenChange={(val) => {
-            setOpen(val);
-            clearHint();
-            if (val) {
-              setSelectedDate(undefined);
-              setSelectedTime("");
-              setSelectedDuration("60");
-              setBusySlots([]);
-              setLessonType(null);
-            }
-          }}
+      <Dialog
+        open={open}
+        onOpenChange={(val) => {
+          setOpen(val);
+          clearHint();
+          if (val) {
+            setSelectedDate(undefined);
+            setSelectedTime("");
+            setSelectedDuration("60");
+            setBusySlots([]);
+            setLessonType(null);
+          }
+        }}
+      >
+        <DialogTrigger
+          className={
+            triggerClassName ||
+            "w-full sm:w-auto h-11 px-6 bg-primary text-primary-foreground rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-primary/90 active:scale-95 transition-all shadow-sm cursor-pointer whitespace-nowrap"
+          }
         >
-          <DialogTrigger className="w-full sm:w-auto h-11 px-6 bg-primary text-primary-foreground rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-primary/90 active:scale-95 transition-all shadow-sm cursor-pointer whitespace-nowrap">
-            <CalendarPlus size={18} /> Schedule Lesson
-          </DialogTrigger>
+          <CalendarPlus size={18} /> Schedule Lesson
+        </DialogTrigger>
 
-          <DialogContent className="theme-dashboard sm:max-w-3xl w-[95%] max-h-[90vh] overflow-y-auto rounded-xl bg-background border-border text-foreground">
-            <DialogHeader>
-              <DialogTitle className="text-xl font-bold">
-                {bookingTitle}
-              </DialogTitle>
-            </DialogHeader>
-            {!lessonType && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
-                <button
-                  onClick={() => setLessonType("individual")}
-                  className="flex flex-col items-center justify-center gap-3 p-6 border-2 border-border rounded-2xl hover:border-primary hover:bg-muted group cursor-pointer transition-colors"
-                >
-                  <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                    <User
-                      className="text-muted-foreground group-hover:text-primary"
-                      size={24}
-                    />
-                  </div>
-                  <div className="text-center">
-                    <h3 className="font-bold text-foreground">1-on-1 Lesson</h3>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Book a private session
-                    </p>
-                  </div>
-                </button>
-                <button
-                  onClick={handleSelectGroupPath}
-                  className="flex flex-col items-center justify-center gap-3 p-6 border-2 border-border rounded-2xl hover:border-primary hover:bg-muted group cursor-pointer transition-colors"
-                >
-                  <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                    <Users
-                      className="text-muted-foreground group-hover:text-primary"
-                      size={24}
-                    />
-                  </div>
-                  <div className="text-center">
-                    <h3 className="font-bold text-foreground">Group Class</h3>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Join an upcoming group
-                    </p>
-                  </div>
-                </button>
-              </div>
-            )}
-
-            {lessonType === "individual" && (
-              <form
-                action={async (formData) => {
-                  if (isSubmitting || !selectedDate || !selectedTime) return;
-                  setIsSubmitting(true);
-                  try {
-                    formData.append("student_id", studentId);
-                    formData.append("date", format(selectedDate, "yyyy-MM-dd"));
-                    formData.append("time", selectedTime);
-                    formData.append("duration", selectedDuration);
-                    formData.append(
-                      "utc_timestamp",
-                      createUtcTimestamp(selectedDate, selectedTime),
-                    );
-                    const result = await scheduleLessonAction(formData);
-                    if (result?.error)
-                      setAlertState({
-                        isOpen: true,
-                        status: "error",
-                        title: "Conflict",
-                        message: result.error,
-                      });
-                    else
-                      setAlertState({
-                        isOpen: true,
-                        status: "success",
-                        title: "Request Sent!",
-                        message: "The lesson is pending admin approval.",
-                      });
-                  } catch (err: any) {
-                    setAlertState({
-                      isOpen: true,
-                      status: "error",
-                      title: "System Error",
-                      message: err.message || "An error occurred.",
-                    });
-                  } finally {
-                    setIsSubmitting(false);
-                  }
-                }}
-                className="space-y-6 pt-2"
+        <DialogContent className="theme-dashboard sm:max-w-3xl w-[95%] max-h-[90vh] overflow-y-auto rounded-xl bg-background border-border text-foreground">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold">
+              {bookingTitle}
+            </DialogTitle>
+          </DialogHeader>
+          {!lessonType && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
+              <button
+                onClick={() => setLessonType("individual")}
+                className="flex flex-col items-center justify-center gap-3 p-6 border-2 border-border rounded-2xl hover:border-primary hover:bg-muted group cursor-pointer transition-colors"
               >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-                  <div className="flex flex-col gap-4">
-                    <div
-                      className="flex flex-col gap-2.5"
-                      {...bindInfo({
-                        title: "Step 1 — Lesson Date",
-                        text: "Pick a future studio date (Atlantic Time) to load open slots.",
-                        tone: "info",
-                      })}
-                    >
-                      <label className="h-5 text-sm font-semibold flex items-center gap-2 text-foreground leading-none">
-                        <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
-                        <span>Step 1: Select Date</span>
-                      </label>
-                      <div className="flex justify-center border border-border rounded-xl p-2 bg-muted/50 shadow-sm">
-                        <Calendar
-                          mode="single"
-                          selected={selectedDate}
-                          onSelect={handleDateSelect}
-                          disabled={isDateInPast}
-                          className="bg-transparent cursor-pointer text-foreground"
-                        />
-                      </div>
-                    </div>
-                    {selectedDate &&
-                      renderDurationAndInfoBox("Step 2: Select Duration")}
-                  </div>
-
-                  {selectedDate && renderTimeGrid("Step 3: Select Time")}
+                <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+                  <User
+                    className="text-muted-foreground group-hover:text-primary"
+                    size={24}
+                  />
                 </div>
-                <div className="flex gap-3 pt-4 border-t border-border mt-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setLessonType(null);
-                      clearHint();
-                    }}
-                    className="h-12 px-6 rounded-xl border-border hover:bg-muted cursor-pointer text-foreground"
-                  >
-                    Back
-                  </Button>
+                <div className="text-center">
+                  <h3 className="font-bold text-foreground">1-on-1 Lesson</h3>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Book a private session
+                  </p>
+                </div>
+              </button>
+              <button
+                onClick={handleSelectGroupPath}
+                className="flex flex-col items-center justify-center gap-3 p-6 border-2 border-border rounded-2xl hover:border-primary hover:bg-muted group cursor-pointer transition-colors"
+              >
+                <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+                  <Users
+                    className="text-muted-foreground group-hover:text-primary"
+                    size={24}
+                  />
+                </div>
+                <div className="text-center">
+                  <h3 className="font-bold text-foreground">Group Class</h3>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Join an upcoming group
+                  </p>
+                </div>
+              </button>
+            </div>
+          )}
+
+          {lessonType === "individual" && (
+            <form
+              action={async (formData) => {
+                if (isSubmitting || !selectedDate || !selectedTime) return;
+                setIsSubmitting(true);
+                try {
+                  formData.append("student_id", studentId);
+                  formData.append("date", format(selectedDate, "yyyy-MM-dd"));
+                  formData.append("time", selectedTime);
+                  formData.append("duration", selectedDuration);
+                  formData.append(
+                    "utc_timestamp",
+                    createUtcTimestamp(selectedDate, selectedTime),
+                  );
+                  const result = await scheduleLessonAction(formData);
+                  if (result?.error)
+                    showAlert({
+                      status: "error",
+                      title: "Schedule Conflict",
+                      message: result.error,
+                    });
+                  else
+                    finishWithAlert(
+                      "success",
+                      "Request Sent!",
+                      `Requested a ${selectedDurationNum}m lesson for ${studentName || "your child"} on ${format(selectedDate, "EEE, MMM d")} (${formatSlotRange12h(selectedTime, selectedDurationNum)}). Pending admin approval.`,
+                    );
+                } catch (err: any) {
+                  showAlert({
+                    status: "error",
+                    title: "System Error",
+                    message: err.message || "An error occurred.",
+                  });
+                } finally {
+                  setIsSubmitting(false);
+                }
+              }}
+              className="space-y-6 pt-2"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                <div className="flex flex-col gap-4">
                   <div
-                    className="flex-1"
-                    {...bindInfo(
-                      !selectedDate || !selectedTime
-                        ? {
-                            title: "Select Date & Time",
-                            text: "Pick a date and an available time slot to submit your request.",
-                            tone: "muted",
-                          }
-                        : {
-                            title: "Send Lesson Request",
-                            text: `Requests a ${selectedDurationNum}m lesson on ${format(selectedDate, "EEE, MMM d")} at ${formatSlot12h(selectedTime)}.`,
-                            tone: "info",
-                          },
-                    )}
+                    className="flex flex-col gap-2.5"
+                    {...bindInfo({
+                      title: "Step 1 — Lesson Date",
+                      text: "Pick a future studio date (Atlantic Time) to load open slots.",
+                      tone: "info",
+                    })}
                   >
-                    <Button
-                      type="submit"
-                      disabled={
-                        isSubmitting ||
-                        isLoadingSlots ||
-                        !selectedDate ||
-                        !selectedTime
-                      }
-                      className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-12 text-lg rounded-xl shadow-md cursor-pointer"
-                    >
-                      {isSubmitting ? "Sending..." : "Request Schedule"}
-                    </Button>
+                    <label className="h-5 text-sm font-semibold flex items-center gap-2 text-foreground leading-none">
+                      <CalendarPlus className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <span>Step 1: Select Date</span>
+                    </label>
+                    <div className="flex justify-center border border-border rounded-xl p-2 bg-muted/50 shadow-sm">
+                      <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={handleDateSelect}
+                        disabled={isDateInPast}
+                        className="bg-transparent cursor-pointer text-foreground"
+                      />
+                    </div>
                   </div>
+                  {selectedDate &&
+                    renderDurationAndInfoBox("Step 2: Select Duration")}
                 </div>
-              </form>
-            )}
 
-            {lessonType === "group" && (
-              <div className="flex flex-col py-4 space-y-4">
-                <h3 className="text-lg font-bold mb-2 text-foreground">
-                  Available Group Classes
-                </h3>
-                {isLoadingGroups ? (
-                  <div className="flex flex-col items-center justify-center py-12">
-                    <div className="w-8 h-8 border-4 border-muted border-t-primary rounded-full animate-spin"></div>
-                    <p className="text-sm text-muted-foreground mt-4 font-medium">
-                      Fetching schedule...
-                    </p>
-                  </div>
-                ) : availableGroups.length > 0 ? (
-                  <div className="space-y-3 max-h-[350px] overflow-y-auto pr-2">
-                    {availableGroups.map((group) => (
-                      <div
-                        key={group.id}
-                        className="p-4 border border-violet-500/30 rounded-xl bg-violet-500/5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-violet-500 transition-colors"
-                      >
-                        <div>
-                          <h4 className="font-bold text-foreground">
-                            {group.title}
-                          </h4>
-                          <div className="flex items-center gap-3 mt-1.5 text-xs font-medium text-muted-foreground">
-                            <span className="flex items-center gap-1">
-                              <CalendarPlus size={12} />{" "}
-                              {formatStudioDate(group.class_date, "EEE, MMM d")}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Clock size={12} />{" "}
-                              {formatStudioTimeRange(
-                                group.class_date,
-                                group.duration,
-                              )}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Timer size={12} /> {group.duration}m
-                            </span>
-                          </div>
-                        </div>
-                        <form
-                          action={async (formData) => {
-                            if (isSubmitting) return;
-                            setIsSubmitting(true);
-                            try {
-                              formData.append("student_id", studentId);
-                              formData.append("group_class_id", group.id);
-                              formData.append("class_date", group.class_date);
-                              formData.append(
-                                "duration",
-                                group.duration.toString(),
-                              );
-                              formData.append("title", group.title);
-                              const result =
-                                await joinGroupClassAction(formData);
-                              if (result?.error)
-                                setAlertState({
-                                  isOpen: true,
-                                  status: "error",
-                                  title: "Enrollment Failed",
-                                  message: result.error,
-                                });
-                              else
-                                setAlertState({
-                                  isOpen: true,
-                                  status: "success",
-                                  title: "Enrolled in Group Class!",
-                                  message: `Confirmed spot in "${group.title}".`,
-                                });
-                            } finally {
-                              setIsSubmitting(false);
-                            }
-                          }}
-                        >
-                          <Button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg px-6 shadow-md cursor-pointer"
-                          >
-                            {isSubmitting ? "Joining..." : "Join Class"}
-                          </Button>
-                        </form>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-12 bg-muted/50 rounded-xl border border-dashed border-border">
-                    <Users
-                      size={32}
-                      className="text-muted-foreground/50 mb-2"
-                    />
-                    <p className="text-sm text-muted-foreground">
-                      No group classes are currently scheduled.
-                    </p>
-                  </div>
-                )}
-                <div className="w-full pt-4 mt-2 border-t border-border flex justify-start">
+                {selectedDate && renderTimeGrid("Step 3: Select Time")}
+              </div>
+              <div className="flex gap-3 pt-4 border-t border-border mt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setLessonType(null);
+                    clearHint();
+                  }}
+                  className="h-12 px-6 rounded-xl border-border hover:bg-muted cursor-pointer text-foreground"
+                >
+                  Back
+                </Button>
+                <div
+                  className="flex-1"
+                  {...bindInfo(
+                    !selectedDate || !selectedTime
+                      ? {
+                          title: "Select Date & Time",
+                          text: "Pick a date and an available time slot to submit your request.",
+                          tone: "muted",
+                        }
+                      : {
+                          title: "Send Lesson Request",
+                          text: `Requests a ${selectedDurationNum}m lesson on ${format(selectedDate, "EEE, MMM d")} at ${formatSlot12h(selectedTime)}.`,
+                          tone: "info",
+                        },
+                  )}
+                >
                   <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setLessonType(null)}
-                    className="h-11 px-6 rounded-xl border-border hover:bg-muted cursor-pointer text-foreground"
+                    type="submit"
+                    disabled={
+                      isSubmitting ||
+                      isLoadingSlots ||
+                      !selectedDate ||
+                      !selectedTime
+                    }
+                    className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-12 text-lg rounded-xl shadow-md cursor-pointer"
                   >
-                    Back
+                    {isSubmitting ? "Sending..." : "Request Schedule"}
                   </Button>
                 </div>
               </div>
-            )}
-          </DialogContent>
-        </Dialog>
-        <StatusAlert {...alertState} onClose={closeAlert} />
-      </>
+            </form>
+          )}
+
+          {lessonType === "group" && (
+            <div className="flex flex-col py-4 space-y-4">
+              <h3 className="text-lg font-bold mb-2 text-foreground">
+                Available Group Classes
+              </h3>
+              {isLoadingGroups ? (
+                <div className="flex flex-col items-center justify-center py-12">
+                  <div className="w-8 h-8 border-4 border-muted border-t-primary rounded-full animate-spin"></div>
+                  <p className="text-sm text-muted-foreground mt-4 font-medium">
+                    Fetching schedule...
+                  </p>
+                </div>
+              ) : availableGroups.length > 0 ? (
+                <div className="space-y-3 max-h-[350px] overflow-y-auto pr-2">
+                  {availableGroups.map((group) => (
+                    <div
+                      key={group.id}
+                      className="p-4 border border-violet-500/30 rounded-xl bg-violet-500/5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-violet-500 transition-colors"
+                    >
+                      <div>
+                        <h4 className="font-bold text-foreground">
+                          {group.title}
+                        </h4>
+                        <div className="flex items-center gap-3 mt-1.5 text-xs font-medium text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <CalendarPlus size={12} />{" "}
+                            {formatStudioDate(group.class_date, "EEE, MMM d")}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock size={12} />{" "}
+                            {formatStudioTimeRange(
+                              group.class_date,
+                              group.duration,
+                            )}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Timer size={12} /> {group.duration}m
+                          </span>
+                        </div>
+                      </div>
+                      <form
+                        action={async (formData) => {
+                          if (isSubmitting) return;
+                          setIsSubmitting(true);
+                          try {
+                            formData.append("student_id", studentId);
+                            formData.append("group_class_id", group.id);
+                            formData.append("class_date", group.class_date);
+                            formData.append(
+                              "duration",
+                              group.duration.toString(),
+                            );
+                            formData.append("title", group.title);
+                            const result = await joinGroupClassAction(formData);
+                            if (result?.error)
+                              showAlert({
+                                status: "error",
+                                title: "Enrollment Failed",
+                                message: result.error,
+                              });
+                            else
+                              finishWithAlert(
+                                "success",
+                                "Enrolled in Group Class!",
+                                `${studentName || "Your child"} is confirmed for "${group.title}" on ${formatStudioDate(group.class_date, "EEE, MMM d")} (${formatStudioTimeRange(group.class_date, group.duration)}).`,
+                              );
+                          } finally {
+                            setIsSubmitting(false);
+                          }
+                        }}
+                      >
+                        <Button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg px-6 shadow-md cursor-pointer"
+                        >
+                          {isSubmitting ? "Joining..." : "Join Class"}
+                        </Button>
+                      </form>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 bg-muted/50 rounded-xl border border-dashed border-border">
+                  <Users size={32} className="text-muted-foreground/50 mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    No group classes are currently scheduled.
+                  </p>
+                </div>
+              )}
+              <div className="w-full pt-4 mt-2 border-t border-border flex justify-start">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setLessonType(null)}
+                  className="h-11 px-6 rounded-xl border-border hover:bg-muted cursor-pointer text-foreground"
+                >
+                  Back
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     );
   }
 

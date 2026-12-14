@@ -1,12 +1,25 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { User, Users, Clock, Trash2, BookOpen } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  User,
+  Users,
+  Clock,
+  Trash2,
+  BookOpen,
+  CheckCircle2,
+  Sparkles,
+  Loader2,
+} from "lucide-react";
 import AddStudentDialog from "@/components/AddStudentDialog";
 import StudentCard from "@/components/StudentCard";
 import LessonDialog from "@/components/LessonDialog";
 import TrashCard from "@/components/TrashCard";
+import { Button } from "@/components/ui/button";
+import { completeHomeworkAction } from "@/actions/lessons";
 import { formatStudioDate, mergeConsecutiveLessons } from "@/lib/time-utils";
+import { useStatusAlert } from "@/components/StatusAlert";
 
 export default function ParentTabs({
   activeStudents,
@@ -16,7 +29,10 @@ export default function ParentTabs({
   isOnboarding,
   parentSurname,
 }: any) {
+  const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const [activeTab, setActiveTab] = useState("children");
+  const [completingId, setCompletingId] = useState<string | null>(null);
 
   const mergedIndividual = useMemo(
     () =>
@@ -24,9 +40,38 @@ export default function ParentTabs({
     [upcomingIndividual],
   );
 
-  const hasAnyHomework = activeStudents.some((s: any) =>
-    s.lessons?.some((l: any) => l.status === "pending_homework"),
-  );
+  const { pendingHomeworks, completedHomeworks } = useMemo(() => {
+    const pending: Array<{ hw: any; student: any }> = [];
+    const completed: Array<{ hw: any; student: any }> = [];
+
+    for (const student of activeStudents || []) {
+      for (const l of student.lessons || []) {
+        if (l.status?.startsWith("notif_")) continue;
+        if (l.status === "pending_homework") {
+          pending.push({ hw: l, student });
+        } else if (
+          l.status === "completed" &&
+          (l.lesson_type === "homework" ||
+            l.topic === "Completed Practice Assignment")
+        ) {
+          completed.push({ hw: l, student });
+        }
+      }
+    }
+
+    pending.sort(
+      (a, b) =>
+        new Date(b.hw.lesson_date).getTime() -
+        new Date(a.hw.lesson_date).getTime(),
+    );
+    completed.sort(
+      (a, b) =>
+        new Date(b.hw.lesson_date).getTime() -
+        new Date(a.hw.lesson_date).getTime(),
+    );
+
+    return { pendingHomeworks: pending, completedHomeworks: completed };
+  }, [activeStudents]);
 
   const tabs = [
     { id: "children", label: "My Children", icon: <User size={18} /> },
@@ -48,7 +93,7 @@ export default function ParentTabs({
             onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all whitespace-nowrap cursor-pointer ${
               activeTab === tab.id
-                ? "bg-primary/10 text-primary shadow-sm"
+                ? "bg-primary/10 text-primary shadow-sm font-bold"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
@@ -73,7 +118,7 @@ export default function ParentTabs({
               />
             </div>
             <div
-              className="flex flex-col gap-6 max-h-[600px] overflow-y-auto pr-2 [&::-webkit-scrollbar]:hidden"
+              className="flex flex-col gap-5 max-h-[640px] overflow-y-auto pr-2 [&::-webkit-scrollbar]:hidden"
               style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
             >
               {activeStudents.map((student: any) => (
@@ -90,30 +135,29 @@ export default function ParentTabs({
         )}
 
         {activeTab === "homework" && (
-          <div className="flex flex-col gap-6 animate-in fade-in duration-300">
-            <div className="flex items-center justify-between pb-2 border-b border-border">
-              <div className="flex items-center gap-2">
-                <BookOpen size={20} className="text-primary" />
-                <h2 className="font-bold text-lg text-foreground">
-                  Current Assignments
-                </h2>
+          <div className="flex flex-col gap-8 animate-in fade-in duration-300">
+            {/* ACTIVE ASSIGNMENTS */}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between pb-2 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <Sparkles size={20} className="text-amber-500" />
+                  <h2 className="font-bold text-lg text-foreground">
+                    Current Assignments
+                  </h2>
+                </div>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400">
+                  {pendingHomeworks.length} Active
+                </span>
               </div>
-            </div>
-            <div className="flex flex-col gap-4 max-h-[600px] overflow-y-auto pr-2">
-              {hasAnyHomework ? (
-                activeStudents.map((student: any) => {
-                  const pendingHomeworks =
-                    student.lessons?.filter(
-                      (l: any) => l.status === "pending_homework",
-                    ) || [];
-                  if (pendingHomeworks.length === 0) return null;
 
-                  return pendingHomeworks.map((hw: any) => (
+              <div className="flex flex-col gap-4 max-h-[380px] overflow-y-auto pr-1">
+                {pendingHomeworks.length > 0 ? (
+                  pendingHomeworks.map(({ hw, student }) => (
                     <div
                       key={hw.id}
-                      className="p-5 bg-amber-500/10 border border-amber-500/30 rounded-2xl shadow-sm flex flex-col"
+                      className="p-5 bg-amber-500/10 border border-amber-500/30 rounded-2xl shadow-sm flex flex-col gap-3"
                     >
-                      <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
                         <h3 className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-2">
                           <BookOpen size={16} /> {student.name}{" "}
                           {student.surname}
@@ -123,17 +167,106 @@ export default function ParentTabs({
                           {formatStudioDate(hw.lesson_date, "MMM d, yyyy")}
                         </span>
                       </div>
-                      <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed bg-background/50 p-4 rounded-xl border border-border">
+                      <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed bg-background/60 p-4 rounded-xl border border-border">
+                        {hw.teacher_notes}
+                      </p>
+                      <div className="flex justify-end">
+                        <form
+                          action={async (formData) => {
+                            setCompletingId(hw.id);
+                            formData.append("lesson_id", hw.id);
+                            formData.append("student_id", student.id);
+                            const result =
+                              await completeHomeworkAction(formData);
+                            setCompletingId(null);
+                            if (result?.error) {
+                              showAlert({
+                                status: "error",
+                                title: "Action Failed",
+                                message: result.error,
+                              });
+                            } else {
+                              showAlert({
+                                status: "success",
+                                title: "Homework Completed!",
+                                message: `Marked ${student.name}'s assignment as completed. The studio has been notified.`,
+                                onClose: () => router.refresh(),
+                              });
+                            }
+                          }}
+                        >
+                          <Button
+                            type="submit"
+                            disabled={completingId === hw.id}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer rounded-xl h-10 px-5 shadow-sm text-sm"
+                          >
+                            {completingId === hw.id ? (
+                              <Loader2
+                                size={15}
+                                className="animate-spin mr-2"
+                              />
+                            ) : (
+                              <CheckCircle2 size={15} className="mr-2" />
+                            )}
+                            Mark as Completed
+                          </Button>
+                        </form>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-muted-foreground italic p-6 bg-muted/50 rounded-xl border border-dashed border-border text-center">
+                    No active homework right now. You are all caught up!
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* COMPLETED HOMEWORK HISTORY */}
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between pb-2 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 size={20} className="text-emerald-500" />
+                  <h2 className="font-bold text-lg text-foreground">
+                    Completed Homework
+                  </h2>
+                </div>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                  {completedHomeworks.length} Done
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-3 max-h-[380px] overflow-y-auto pr-1">
+                {completedHomeworks.length > 0 ? (
+                  completedHomeworks.map(({ hw, student }) => (
+                    <div
+                      key={hw.id}
+                      className="p-4 bg-emerald-500/5 border border-emerald-500/25 rounded-2xl flex flex-col gap-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                          <CheckCircle2
+                            size={15}
+                            className="text-emerald-500 shrink-0"
+                          />
+                          {student.name} {student.surname}
+                        </h3>
+                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-md">
+                          {formatStudioDate(hw.lesson_date, "MMM d, yyyy")} •
+                          Done
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed pl-6">
                         {hw.teacher_notes}
                       </p>
                     </div>
-                  ));
-                })
-              ) : (
-                <p className="text-sm text-muted-foreground italic p-6 bg-muted/50 rounded-xl border border-dashed border-border text-center">
-                  No homework assigned right now. You are all caught up!
-                </p>
-              )}
+                  ))
+                ) : (
+                  <p className="text-sm text-muted-foreground italic p-6 bg-muted/50 rounded-xl border border-dashed border-border text-center">
+                    No completed homework assignments yet.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         )}

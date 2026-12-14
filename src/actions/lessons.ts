@@ -23,6 +23,32 @@ function revalidateAllViews(studentId?: string | null) {
   revalidatePath("/", "layout");
 }
 
+async function notifyAdminRpc(
+  supabase: any,
+  params: {
+    studentId: string;
+    status:
+      | "notif_parent_rescheduled"
+      | "notif_parent_joined_group"
+      | "notif_homework_completed"
+      | "notif_new_student";
+    lessonDate: string;
+    lessonType?: "individual" | "group" | "homework";
+    topic: string;
+  },
+) {
+  const { error } = await supabase.rpc("create_admin_notification", {
+    p_student_id: params.studentId,
+    p_status: params.status,
+    p_lesson_date: params.lessonDate,
+    p_lesson_type: params.lessonType ?? "individual",
+    p_topic: params.topic,
+  });
+  if (error) {
+    console.error("[create_admin_notification]", params.status, error.message);
+  }
+}
+
 export async function getBusySlotsForDateAction(
   dateString: string,
   excludeLessonId?: string,
@@ -99,7 +125,7 @@ export async function createLessonAction(prevState: any, formData: FormData) {
 
     if (hwError) return { error: hwError.message };
 
-    await supabase.from("lessons").insert({
+    const { error: notifError } = await supabase.from("lessons").insert({
       student_id: studentId,
       topic: "New Homework Assigned",
       lesson_date: nowIso,
@@ -107,6 +133,7 @@ export async function createLessonAction(prevState: any, formData: FormData) {
       status: "notif_homework_assigned",
       lesson_type: "homework",
     });
+    if (notifError) console.error("[createLessonAction hw notif]", notifError);
   }
 
   revalidateAllViews(studentId);
@@ -137,8 +164,7 @@ export async function assignHomeworkAction(formData: FormData) {
 
   if (error) return { error: error.message };
 
-  // Notify parent via Ring Bell
-  await supabase.from("lessons").insert({
+  const { error: notifError } = await supabase.from("lessons").insert({
     student_id: studentId,
     topic: "New Homework Assigned",
     lesson_date: nowIso,
@@ -146,6 +172,7 @@ export async function assignHomeworkAction(formData: FormData) {
     status: "notif_homework_assigned",
     lesson_type: "homework",
   });
+  if (notifError) console.error("[assignHomeworkAction notif]", notifError);
 
   revalidateAllViews(studentId);
   return { success: true };
@@ -181,14 +208,12 @@ export async function completeHomeworkAction(formData: FormData) {
 
   if (error) return { error: error.message };
 
-  // Notify Admin (Bell + School -> Student Directory)
   if (!isAdmin) {
-    await supabase.from("lessons").insert({
-      student_id: lesson.student_id,
-      lesson_date: new Date().toISOString(),
-      duration: 0,
+    await notifyAdminRpc(supabase, {
+      studentId: lesson.student_id,
       status: "notif_homework_completed",
-      lesson_type: "homework",
+      lessonDate: new Date().toISOString(),
+      lessonType: "homework",
       topic: "Homework Completed",
     });
   }
@@ -295,6 +320,7 @@ export async function scheduleLessonAction(formData: FormData) {
   const nextColorId =
     lastLesson?.color_id != null ? (Number(lastLesson.color_id) + 1) % 10 : 0;
 
+  // Inserting with status: "pending" automatically lights up Admin Bell + School -> Lessons -> Individual -> Pending
   const { error } = await supabase.from("lessons").insert({
     student_id: studentId,
     lesson_date: utcTimestamp,
@@ -306,18 +332,6 @@ export async function scheduleLessonAction(formData: FormData) {
   });
 
   if (error) return { error: "Failed to schedule lesson. Please try again." };
-
-  // Notify Admin (Bell + School -> Lessons -> Individual -> Pending)
-  if (!isAdmin) {
-    await supabase.from("lessons").insert({
-      student_id: studentId,
-      lesson_date: utcTimestamp,
-      duration: 0,
-      status: "notif_parent_new_lesson",
-      lesson_type: "individual",
-      topic: "New 1-on-1 Request",
-    });
-  }
 
   revalidateAllViews(studentId);
   return { success: true };
@@ -436,12 +450,12 @@ export async function updateLessonTimeAction(formData: FormData) {
       .eq("id", lessonId);
     if (error) return { error: error.message || "Failed to update lesson." };
 
-    await supabase.from("lessons").insert({
-      student_id: lesson.student_id,
-      lesson_date: isoString,
-      duration: 0,
+    await notifyAdminRpc(supabase, {
+      studentId: lesson.student_id,
       status: "notif_parent_rescheduled",
-      topic: "Notification",
+      lessonDate: isoString,
+      lessonType: "individual",
+      topic: "Rescheduled Request",
     });
   }
 
@@ -556,15 +570,12 @@ export async function joinGroupClassAction(formData: FormData) {
 
   if (error) return { error: "Failed to join class. Please try again." };
 
-  // Notify Admin (Bell + School -> Lessons -> Group -> Scheduled)
   if (!isAdmin) {
-    await supabase.from("lessons").insert({
-      student_id: studentId,
-      group_class_id: groupClass.id,
-      lesson_date: groupClass.class_date,
-      duration: 0,
+    await notifyAdminRpc(supabase, {
+      studentId,
       status: "notif_parent_joined_group",
-      lesson_type: "group",
+      lessonDate: groupClass.class_date,
+      lessonType: "group",
       topic: groupClass.title,
     });
   }

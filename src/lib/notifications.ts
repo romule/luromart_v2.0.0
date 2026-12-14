@@ -1,4 +1,5 @@
 export const ADMIN_NOTIF_STATUSES = [
+  "pending",
   "canceled",
   "notif_parent_new_lesson",
   "notif_parent_rescheduled",
@@ -33,7 +34,7 @@ export interface AdminNotifItem {
 
 export interface AdminNotifRoute {
   pillar: "school";
-  section: "lessons" | "directory";
+  section: "lessons" | "homework" | "directory";
   category?: "individual" | "group";
   status?: "pending" | "scheduled" | "canceled";
   breadcrumb: string;
@@ -50,8 +51,13 @@ export interface SchoolAlertCounts {
   groupCanceled: number;
   groupTotal: number;
   lessonsTotal: number;
+  homeworkTotal: number;
   directoryTotal: number;
   schoolTotal: number;
+}
+
+export function isDismissibleAdminNotif(status?: string | null): boolean {
+  return status === "canceled" || Boolean(status?.startsWith("notif_"));
 }
 
 export function classifyAdminNotification(
@@ -65,10 +71,16 @@ export function classifyAdminNotification(
     item.lesson_type === "group" ||
     Boolean(item.topic?.startsWith("Group Canceled:"));
 
-  if (
-    item.status === "notif_homework_completed" ||
-    item.status === "notif_new_student"
-  ) {
+  if (item.status === "notif_homework_completed") {
+    return {
+      pillar: "school",
+      section: "homework",
+      breadcrumb: "School › Homework",
+      href: "/admin?pillar=school&section=homework",
+    };
+  }
+
+  if (item.status === "notif_new_student") {
     return {
       pillar: "school",
       section: "directory",
@@ -109,7 +121,17 @@ export function classifyAdminNotification(
     };
   }
 
-  // notif_parent_new_lesson | notif_parent_rescheduled
+  if (item.status === "pending" && isGroup) {
+    return {
+      pillar: "school",
+      section: "lessons",
+      category: "group",
+      status: "pending",
+      breadcrumb: "School › Group › Pending",
+      href: "/admin?pillar=school&section=lessons&category=group&status=pending",
+    };
+  }
+
   return {
     pillar: "school",
     section: "lessons",
@@ -129,11 +151,14 @@ export function computeSchoolAlertCounts(
   let groupPending = 0;
   let groupScheduled = 0;
   let groupCanceled = 0;
+  let homeworkTotal = 0;
   let directoryTotal = 0;
 
   for (const notif of notifications) {
     const route = classifyAdminNotification(notif);
-    if (route.section === "directory") {
+    if (route.section === "homework") {
+      homeworkTotal++;
+    } else if (route.section === "directory") {
       directoryTotal++;
     } else if (route.category === "individual") {
       if (route.status === "pending") individualPending++;
@@ -150,7 +175,7 @@ export function computeSchoolAlertCounts(
     individualPending + individualScheduled + individualCanceled;
   const groupTotal = groupPending + groupScheduled + groupCanceled;
   const lessonsTotal = individualTotal + groupTotal;
-  const schoolTotal = lessonsTotal + directoryTotal;
+  const schoolTotal = lessonsTotal + homeworkTotal + directoryTotal;
 
   return {
     individualPending,
@@ -162,6 +187,7 @@ export function computeSchoolAlertCounts(
     groupCanceled,
     groupTotal,
     lessonsTotal,
+    homeworkTotal,
     directoryTotal,
     schoolTotal,
   };

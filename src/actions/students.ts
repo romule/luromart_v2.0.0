@@ -35,16 +35,20 @@ export async function addStudentAction(formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  // Notify Admin (Bell + School -> Student Directory)
   if (created?.id && !isAdminEmail(user.email)) {
-    await supabase.from("lessons").insert({
-      student_id: created.id,
-      lesson_date: new Date().toISOString(),
-      duration: 0,
-      status: "notif_new_student",
-      lesson_type: "individual",
-      topic: "New Student Registered",
-    });
+    const { error: notifError } = await supabase.rpc(
+      "create_admin_notification",
+      {
+        p_student_id: created.id,
+        p_status: "notif_new_student",
+        p_lesson_date: new Date().toISOString(),
+        p_lesson_type: "individual",
+        p_topic: "New Student Registered",
+      },
+    );
+    if (notifError) {
+      console.error("[addStudentAction notif]", notifError.message);
+    }
   }
 
   revalidatePath("/dashboard");

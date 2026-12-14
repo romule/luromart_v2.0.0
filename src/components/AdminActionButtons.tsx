@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { formatStudioTimeRange } from "@/lib/time-utils";
-import StatusAlert, { StatusAlertState } from "./StatusAlert";
+import { useStatusAlert } from "./StatusAlert";
 
 type SessionItem = {
   id: string;
@@ -57,17 +57,12 @@ export function ApproveDeclineButtons({
   lessonDate?: string;
 }) {
   const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const [isSubmitting, setIsSubmitting] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<
     "approve" | "decline" | null
   >(null);
   const [selectedTarget, setSelectedTarget] = useState<string>("ALL");
-  const [alertState, setAlertState] = useState<StatusAlertState>({
-    isOpen: false,
-    status: "success",
-    title: "",
-    message: "",
-  });
 
   const sessions =
     mergedLessons && mergedLessons.length > 1 ? mergedLessons : [];
@@ -101,27 +96,29 @@ export function ApproveDeclineButtons({
       }
 
       if (result?.error) {
-        setAlertState({
-          isOpen: true,
+        showAlert({
           status: "error",
-          title: "Action Failed",
+          title:
+            actionName === "approve" ? "Approval Failed" : "Decline Failed",
           message: result.error,
         });
       } else {
         setPendingAction(null);
-        setAlertState({
-          isOpen: true,
-          status: "success",
-          title: "Success",
+        const who = studentName ? `${studentName}'s` : "the";
+        const when = lessonDate ? ` on ${lessonDate}` : "";
+        const isApprove = actionName === "approve";
+        showAlert({
+          status: isApprove ? "success" : "canceled",
+          title: isApprove ? "Lesson Approved" : "Request Declined",
           message:
             ids.length > 1
-              ? `${ids.length} back-to-back sessions successfully ${actionName}d.`
-              : `Lesson successfully ${actionName}d.`,
+              ? `${isApprove ? "Approved" : "Declined"} ${ids.length} back-to-back sessions for ${studentName || "this student"}${when}. The parent has been notified.`
+              : `${isApprove ? "Approved" : "Declined"} ${who} 1-on-1 lesson${when}. The parent has been notified.`,
+          onClose: () => router.refresh(),
         });
       }
     } catch (err: any) {
-      setAlertState({
-        isOpen: true,
+      showAlert({
         status: "error",
         title: "System Error",
         message: err.message || "An unexpected error occurred.",
@@ -145,12 +142,6 @@ export function ApproveDeclineButtons({
     const ids =
       selectedTarget === "ALL" ? sessions.map((s) => s.id) : [selectedTarget];
     runActionForIds(ids, pendingAction);
-  };
-
-  const handleClose = () => {
-    const isError = alertState.status === "error";
-    setAlertState((prev) => ({ ...prev, isOpen: false }));
-    if (!isError) router.refresh();
   };
 
   return (
@@ -185,7 +176,6 @@ export function ApproveDeclineButtons({
         </button>
       </div>
 
-      {/* DROPDOWN MODAL FOR MERGED PENDING BLOCK */}
       <Dialog
         open={pendingAction !== null}
         onOpenChange={(open) => !open && setPendingAction(null)}
@@ -273,8 +263,6 @@ export function ApproveDeclineButtons({
           </div>
         </DialogContent>
       </Dialog>
-
-      <StatusAlert {...alertState} onClose={handleClose} />
     </>
   );
 }
@@ -293,15 +281,10 @@ export function AdminCancelLessonButton({
   lessonTime?: string;
 }) {
   const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selectedTarget, setSelectedTarget] = useState<string>("ALL");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [alertState, setAlertState] = useState<StatusAlertState>({
-    isOpen: false,
-    status: "success",
-    title: "",
-    message: "",
-  });
 
   const sessions =
     mergedLessons && mergedLessons.length > 1 ? mergedLessons : [];
@@ -335,30 +318,26 @@ export function AdminCancelLessonButton({
     setIsSubmitting(false);
 
     if (result?.error) {
-      setAlertState({
-        isOpen: true,
+      showAlert({
         status: "error",
-        title: "Failed",
+        title: "Cancellation Failed",
         message: result.error,
       });
     } else {
       setConfirmOpen(false);
-      setAlertState({
-        isOpen: true,
+      const who = studentName ? `${studentName}'s` : "the";
+      const when =
+        lessonDate && lessonTime ? ` on ${lessonDate} (${lessonTime})` : "";
+      showAlert({
         status: "canceled",
-        title: "Canceled",
+        title: "Lesson Canceled",
         message:
           idsToCancel.length > 1
-            ? `${idsToCancel.length} back-to-back lessons moved to Trash Can.`
-            : "Lesson moved to Trash Can.",
+            ? `Canceled ${idsToCancel.length} back-to-back sessions for ${studentName || "this student"}${when}. Moved to Canceled and parent notified.`
+            : `Canceled ${who} 1-on-1 lesson${when}. Moved to Canceled and parent notified.`,
+        onClose: () => router.refresh(),
       });
     }
-  };
-
-  const handleClose = () => {
-    const isError = alertState.status === "error";
-    setAlertState((prev) => ({ ...prev, isOpen: false }));
-    if (!isError) router.refresh();
   };
 
   return (
@@ -403,8 +382,8 @@ export function AdminCancelLessonButton({
                   {lessonDate && lessonTime
                     ? ` on ${lessonDate} (${lessonTime})`
                     : ""}
-                  ? It will be moved to the Trash Can (you can still restore it
-                  from there).
+                  ? It will move to Canceled (you can still restore it from
+                  there) and notify the parent.
                 </>
               )}
             </DialogDescription>
@@ -464,8 +443,6 @@ export function AdminCancelLessonButton({
           </div>
         </DialogContent>
       </Dialog>
-
-      <StatusAlert {...alertState} onClose={handleClose} />
     </>
   );
 }
@@ -478,103 +455,88 @@ export function AdminTrashButtons({
   status?: string;
 }) {
   const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const [isSubmitting, setIsSubmitting] = useState<string | null>(null);
-  const [alertState, setAlertState] = useState<StatusAlertState>({
-    isOpen: false,
-    status: "success",
-    title: "",
-    message: "",
-  });
-
-  const handleClose = () => {
-    const isError = alertState.status === "error";
-    setAlertState((prev) => ({ ...prev, isOpen: false }));
-    if (!isError) router.refresh();
-  };
 
   const isParentCanceled = status?.startsWith("canceled");
 
   return (
-    <>
-      <div className="flex items-center gap-2 shrink-0">
-        {!isParentCanceled && (
-          <>
-            <form
-              action={async (formData) => {
-                setIsSubmitting("restore");
-                const result = await adminRestoreLessonAction(formData);
-                setIsSubmitting(null);
-                if (result?.error)
-                  setAlertState({
-                    isOpen: true,
-                    status: "error",
-                    title: "Failed",
-                    message: result.error,
-                  });
-                else
-                  setAlertState({
-                    isOpen: true,
-                    status: "success",
-                    title: "Restored",
-                    message: "Lesson moved back to schedule.",
-                  });
-              }}
-            >
-              <input type="hidden" name="lesson_id" value={lessonId} />
-              <button
-                type="submit"
-                disabled={isSubmitting !== null}
-                className="p-2 text-muted-foreground hover:bg-primary/10 hover:text-primary rounded-md transition-colors cursor-pointer disabled:opacity-50"
-                title="Restore Lesson"
-              >
-                {isSubmitting === "restore" ? (
-                  <Loader2 size={18} className="animate-spin" />
-                ) : (
-                  <RotateCcw size={18} />
-                )}
-              </button>
-            </form>
-            <div className="w-px h-4 bg-border"></div>
-          </>
-        )}
-        <form
-          action={async (formData) => {
-            setIsSubmitting("delete");
-            const result = await adminPermanentDeleteLessonAction(formData);
-            setIsSubmitting(null);
-            if (result?.error)
-              setAlertState({
-                isOpen: true,
-                status: "error",
-                title: "Failed",
-                message: result.error,
-              });
-            else
-              setAlertState({
-                isOpen: true,
-                status: "canceled",
-                title: "Deleted",
-                message: "Lesson permanently erased.",
-              });
-          }}
-        >
-          <input type="hidden" name="lesson_id" value={lessonId} />
-          <button
-            type="submit"
-            disabled={isSubmitting !== null}
-            className="p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive rounded-md transition-colors cursor-pointer disabled:opacity-50"
-            title="Delete Permanently"
+    <div className="flex items-center gap-2 shrink-0">
+      {!isParentCanceled && (
+        <>
+          <form
+            action={async (formData) => {
+              setIsSubmitting("restore");
+              const result = await adminRestoreLessonAction(formData);
+              setIsSubmitting(null);
+              if (result?.error)
+                showAlert({
+                  status: "error",
+                  title: "Restore Failed",
+                  message: result.error,
+                });
+              else
+                showAlert({
+                  status: "success",
+                  title: "Lesson Restored",
+                  message:
+                    "This lesson has been moved back to the active schedule.",
+                  onClose: () => router.refresh(),
+                });
+            }}
           >
-            {isSubmitting === "delete" ? (
-              <Loader2 size={18} className="animate-spin" />
-            ) : (
-              <Trash2 size={18} />
-            )}
-          </button>
-        </form>
-      </div>
-      <StatusAlert {...alertState} onClose={handleClose} />
-    </>
+            <input type="hidden" name="lesson_id" value={lessonId} />
+            <button
+              type="submit"
+              disabled={isSubmitting !== null}
+              className="p-2 text-muted-foreground hover:bg-primary/10 hover:text-primary rounded-md transition-colors cursor-pointer disabled:opacity-50"
+              title="Restore Lesson"
+            >
+              {isSubmitting === "restore" ? (
+                <Loader2 size={18} className="animate-spin" />
+              ) : (
+                <RotateCcw size={18} />
+              )}
+            </button>
+          </form>
+          <div className="w-px h-4 bg-border"></div>
+        </>
+      )}
+      <form
+        action={async (formData) => {
+          setIsSubmitting("delete");
+          const result = await adminPermanentDeleteLessonAction(formData);
+          setIsSubmitting(null);
+          if (result?.error)
+            showAlert({
+              status: "error",
+              title: "Delete Failed",
+              message: result.error,
+            });
+          else
+            showAlert({
+              status: "canceled",
+              title: "Permanently Deleted",
+              message: "This canceled lesson record has been erased.",
+              onClose: () => router.refresh(),
+            });
+        }}
+      >
+        <input type="hidden" name="lesson_id" value={lessonId} />
+        <button
+          type="submit"
+          disabled={isSubmitting !== null}
+          className="p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive rounded-md transition-colors cursor-pointer disabled:opacity-50"
+          title="Delete Permanently"
+        >
+          {isSubmitting === "delete" ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Trash2 size={18} />
+          )}
+        </button>
+      </form>
+    </div>
   );
 }
 
@@ -588,14 +550,9 @@ export function DeleteGroupButton({
   enrolledCount?: number;
 }) {
   const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [alertState, setAlertState] = useState<StatusAlertState>({
-    isOpen: false,
-    status: "success",
-    title: "",
-    message: "",
-  });
 
   const handleConfirmDelete = async () => {
     setIsSubmitting(true);
@@ -605,30 +562,23 @@ export function DeleteGroupButton({
     setIsSubmitting(false);
 
     if (result?.error) {
-      setAlertState({
-        isOpen: true,
+      showAlert({
         status: "error",
         title: "Failed to Delete",
         message: result.error,
       });
     } else {
       setConfirmOpen(false);
-      setAlertState({
-        isOpen: true,
+      showAlert({
         status: "canceled",
         title: "Group Class Deleted",
         message:
           enrolledCount > 0
-            ? `Group class removed and ${enrolledCount} enrolled student${enrolledCount > 1 ? "s were" : " was"} notified.`
-            : "Group class removed.",
+            ? `"${classTitle || "Group class"}" was deleted and ${enrolledCount} enrolled student${enrolledCount > 1 ? "s were" : " was"} notified.`
+            : `"${classTitle || "Group class"}" has been permanently removed.`,
+        onClose: () => router.refresh(),
       });
     }
-  };
-
-  const handleCloseAlert = () => {
-    const isError = alertState.status === "error";
-    setAlertState((prev) => ({ ...prev, isOpen: false }));
-    if (!isError) router.refresh();
   };
 
   return (
@@ -663,8 +613,7 @@ export function DeleteGroupButton({
               Warning: {enrolledCount} student
               {enrolledCount > 1 ? "s are" : " is"} currently enrolled. Deleting
               this class will remove their enrollment and send a cancellation
-              notice to their parent
-              {enrolledCount > 1 ? "s" : ""}.
+              notice to their parent{enrolledCount > 1 ? "s" : ""}.
             </div>
           )}
 
@@ -694,8 +643,6 @@ export function DeleteGroupButton({
           </div>
         </DialogContent>
       </Dialog>
-
-      <StatusAlert {...alertState} onClose={handleCloseAlert} />
     </>
   );
 }

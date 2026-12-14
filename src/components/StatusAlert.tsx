@@ -1,5 +1,12 @@
 "use client";
 
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +24,13 @@ export interface StatusAlertState {
   message: string;
 }
 
+export interface ShowAlertOptions {
+  status: "success" | "error" | "canceled";
+  title: string;
+  message: string;
+  onClose?: () => void;
+}
+
 interface StatusAlertProps extends StatusAlertState {
   onClose: () => void;
 }
@@ -28,7 +42,6 @@ export default function StatusAlert({
   message,
   onClose,
 }: StatusAlertProps) {
-  // UNTOUCHABLE Status Colors
   const config = {
     success: {
       icon: <CheckCircle2 className="w-8 h-8 text-emerald-500 mb-3" />,
@@ -48,8 +61,7 @@ export default function StatusAlert({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      {/* ADDED theme-dashboard and base background/border to override SPA colors */}
-      <DialogContent className="theme-dashboard sm:max-w-sm p-8 text-center bg-background border-border z-[70] shadow-xl rounded-2xl">
+      <DialogContent className="theme-dashboard sm:max-w-sm p-8 text-center bg-background border-border z-[90] shadow-xl rounded-2xl">
         <div className="flex flex-col items-center justify-center">
           {currentConfig.icon}
 
@@ -57,12 +69,13 @@ export default function StatusAlert({
             <DialogTitle className="text-xl font-bold text-foreground text-center w-full">
               {title}
             </DialogTitle>
-            <DialogDescription className="text-center text-sm text-muted-foreground mt-2">
+            <DialogDescription className="text-center text-sm text-muted-foreground mt-2 leading-relaxed">
               {message}
             </DialogDescription>
           </DialogHeader>
 
           <Button
+            type="button"
             onClick={onClose}
             className={`w-full mt-6 h-11 text-base font-semibold shadow-sm rounded-xl ${currentConfig.buttonClass} cursor-pointer`}
           >
@@ -72,4 +85,54 @@ export default function StatusAlert({
       </DialogContent>
     </Dialog>
   );
+}
+
+interface StatusAlertContextValue {
+  showAlert: (options: ShowAlertOptions) => void;
+}
+
+const StatusAlertContext = createContext<StatusAlertContextValue>({
+  showAlert: () => {},
+});
+
+export function StatusAlertProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [state, setState] = useState<StatusAlertState>({
+    isOpen: false,
+    status: "success",
+    title: "",
+    message: "",
+  });
+  const onCloseRef = useRef<(() => void) | undefined>(undefined);
+
+  const showAlert = useCallback((options: ShowAlertOptions) => {
+    onCloseRef.current = options.onClose;
+    setState({
+      isOpen: true,
+      status: options.status,
+      title: options.title,
+      message: options.message,
+    });
+  }, []);
+
+  const handleClose = useCallback(() => {
+    setState((prev) => ({ ...prev, isOpen: false }));
+    const cb = onCloseRef.current;
+    onCloseRef.current = undefined;
+    cb?.();
+  }, []);
+
+  return (
+    <StatusAlertContext.Provider value={{ showAlert }}>
+      {children}
+      <StatusAlert {...state} onClose={handleClose} />
+    </StatusAlertContext.Provider>
+  );
+}
+
+export function useStatusAlert() {
+  return useContext(StatusAlertContext);
 }

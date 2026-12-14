@@ -43,7 +43,6 @@ export async function approveLessonAction(formData: FormData) {
     (formData.get("student_id") as string) || lesson.student_id;
 
   if (targetStudentId) {
-    // Clear matching admin pending/reschedule alert rows
     await supabase
       .from("lessons")
       .delete()
@@ -51,14 +50,14 @@ export async function approveLessonAction(formData: FormData) {
       .eq("lesson_date", lesson.lesson_date)
       .in("status", ["notif_parent_new_lesson", "notif_parent_rescheduled"]);
 
-    // Notify parent via Ring Bell
-    await supabase.from("lessons").insert({
+    const { error: notifError } = await supabase.from("lessons").insert({
       student_id: targetStudentId,
       lesson_date: lesson.lesson_date,
       duration: 0,
       status: "notif_approved",
       topic: "Notification",
     });
+    if (notifError) console.error("[approveLessonAction notif]", notifError);
   }
 
   revalidateAllViews(targetStudentId);
@@ -121,12 +120,14 @@ export async function acknowledgeCanceledAction(formData: FormData) {
       .update({ status: "canceled_acknowledged" })
       .eq("id", lessonId);
     if (error) return { error: error.message };
-  } else {
+  } else if (lesson.status?.startsWith("notif_")) {
     const { error } = await supabase
       .from("lessons")
       .delete()
       .eq("id", lessonId);
     if (error) return { error: error.message };
+  } else {
+    return { error: "Approve or decline pending requests to clear them." };
   }
 
   revalidateAllViews(lesson.student_id);
@@ -196,9 +197,8 @@ export async function adminCancelLessonAction(formData: FormData) {
 
   if (error) return { error: error.message || "Failed to cancel lesson." };
 
-  // Notify parent immediately via Ring Bell
   if (lesson?.student_id && lesson?.lesson_date) {
-    await supabase.from("lessons").insert({
+    const { error: notifError } = await supabase.from("lessons").insert({
       student_id: lesson.student_id,
       lesson_date: lesson.lesson_date,
       duration: 0,
@@ -206,6 +206,8 @@ export async function adminCancelLessonAction(formData: FormData) {
       lesson_type: "individual",
       topic: "Lesson Canceled",
     });
+    if (notifError)
+      console.error("[adminCancelLessonAction notif]", notifError);
   }
 
   revalidateAllViews(lesson?.student_id);

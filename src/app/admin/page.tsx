@@ -31,7 +31,7 @@ export default async function AdminDashboard({
     supabase
       .from("lessons")
       .select(
-        `id, lesson_date, duration, student_id, status, topic, lesson_type, group_class_id, students (name, surname, is_deleted, experience_level, parents (name))`,
+        `id, lesson_date, duration, student_id, status, topic, teacher_notes, lesson_type, group_class_id, students (name, surname, is_deleted, experience_level, parents (name))`,
       )
       .order("lesson_date", { ascending: true }),
     supabase
@@ -76,6 +76,20 @@ export default async function AdminDashboard({
       (l: any) =>
         adminNotifStatusSet.has(l.status || "") && isStudentActive(l.students),
     )
+    .reverse();
+
+  // --- ALL HOMEWORK ASSIGNMENTS (Active + Completed) ---
+  const homeworkItems = allLessons
+    .filter((l: any) => {
+      if (l.status?.startsWith("notif_")) return false;
+      if (!isStudentActive(l.students)) return false;
+      const isActiveHw = l.status === "pending_homework";
+      const isCompletedHw =
+        l.status === "completed" &&
+        (l.lesson_type === "homework" ||
+          l.topic === "Completed Practice Assignment");
+      return isActiveHw || isCompletedHw;
+    })
     .reverse();
 
   // --- INDIVIDUAL LESSONS ---
@@ -149,6 +163,7 @@ export default async function AdminDashboard({
         individualBuckets={individualBuckets}
         groupBuckets={groupBuckets}
         studentDirectory={studentDirectory}
+        homeworkItems={homeworkItems}
         adminNotifications={adminNotifications}
         initialNav={resolvedSearchParams}
       />

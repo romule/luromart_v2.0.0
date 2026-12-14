@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import StudentProfileTabs from "@/components/StudentProfileTabs";
+import { isAdminEmail } from "@/lib/auth";
 
 export default async function StudentProfilePage({
   params,
@@ -20,9 +21,9 @@ export default async function StudentProfilePage({
 
   const resolvedParams = await params;
   const resolvedSearchParams = await searchParams;
-  const initialTab = resolvedSearchParams?.tab || "upcoming";
+  const initialTab = resolvedSearchParams?.tab || "individual";
 
-  const isAdmin = user.email === process.env.ADMIN_EMAIL;
+  const isAdmin = isAdminEmail(user.email);
 
   const { data: student } = await supabase
     .from("students")
@@ -45,33 +46,55 @@ export default async function StudentProfilePage({
   const lessons = allLessons || [];
   const nowMs = Date.now();
 
-  const history = lessons.filter((l: any) => {
+  const activeHomeworks = lessons.filter(
+    (l: any) => l.status === "pending_homework",
+  );
+
+  // Completed homework assignments + any completed lessons that have teacher notes
+  const homeworkHistory = lessons.filter((l: any) => {
+    if (l.status?.startsWith("notif_") || l.status === "pending_homework") {
+      return false;
+    }
+    const isCompletedHomework =
+      l.status === "completed" &&
+      (l.lesson_type === "homework" ||
+        l.topic === "Completed Practice Assignment");
+    const isLessonWithNotes =
+      l.status === "completed" &&
+      l.lesson_type !== "homework" &&
+      Boolean(l.teacher_notes?.trim());
+    return isCompletedHomework || isLessonWithNotes;
+  });
+
+  // Past actual classes (1-on-1 & Group), excluding homework rows
+  const pastLessons = lessons.filter((l: any) => {
     if (
+      l.lesson_type === "homework" ||
+      l.status === "pending_homework" ||
+      l.topic === "Completed Practice Assignment" ||
       l.status === "declined" ||
       l.status?.includes("canceled") ||
-      l.status?.startsWith("notif_") ||
-      l.status === "pending_homework"
-    )
+      l.status?.startsWith("notif_")
+    ) {
       return false;
+    }
     if (l.status === "completed") return true;
     const lessonEndMs =
       new Date(l.lesson_date).getTime() + (l.duration || 60) * 60000;
     return lessonEndMs < nowMs;
   });
 
-  const activeHomeworks = lessons.filter(
-    (l: any) => l.status === "pending_homework",
-  );
-
   const upcomingAll = lessons.filter((l: any) => {
     if (
+      l.lesson_type === "homework" ||
       l.status === "completed" ||
       l.status === "declined" ||
       l.status?.includes("canceled") ||
       l.status?.startsWith("notif_") ||
       l.status === "pending_homework"
-    )
+    ) {
       return false;
+    }
     const lessonEndMs =
       new Date(l.lesson_date).getTime() + (l.duration || 60) * 60000;
     return lessonEndMs >= nowMs;
@@ -88,16 +111,18 @@ export default async function StudentProfilePage({
         </Link>
         <div>
           <h1 className="text-3xl font-extrabold text-foreground tracking-tight">
-            {student.name}'s History
+            {student.name} {student.surname || ""}
           </h1>
           <p className="text-muted-foreground mt-1">
-            Review past lessons, homework assignments, and upcoming schedule.
+            Review upcoming classes, homework assignments, past lessons, and
+            profile details.
           </p>
         </div>
       </div>
 
       <StudentProfileTabs
-        history={history}
+        pastLessons={pastLessons}
+        homeworkHistory={homeworkHistory}
         upcoming={upcomingAll}
         activeHomeworks={activeHomeworks}
         student={student}

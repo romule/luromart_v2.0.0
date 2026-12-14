@@ -24,7 +24,10 @@ import {
 } from "@/actions/admin";
 import ThemeToggle from "@/components/ThemeToggle";
 import { formatStudioDate, formatStudioTime } from "@/lib/time-utils";
-import { classifyAdminNotification } from "@/lib/notifications";
+import {
+  classifyAdminNotification,
+  isDismissibleAdminNotif,
+} from "@/lib/notifications";
 
 const NotificationMenu = ({
   declinedLessons,
@@ -35,10 +38,15 @@ const NotificationMenu = ({
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
 
+  const dismissibleItems = isAdmin
+    ? declinedLessons.filter((l: any) => isDismissibleAdminNotif(l.status))
+    : declinedLessons;
+
   const handleClearAll = async () => {
+    if (dismissibleItems.length === 0) return;
     setLoadingId("clear-all");
     if (isAdmin) {
-      const ids = declinedLessons.map((l: any) => l.id);
+      const ids = dismissibleItems.map((l: any) => l.id);
       await acknowledgeAdminNotificationsBatchAction(ids);
     } else {
       await dismissAllParentNotificationsAction();
@@ -78,7 +86,7 @@ const NotificationMenu = ({
                   </span>
                 )}
               </div>
-              {declinedLessons.length > 1 && (
+              {dismissibleItems.length > 1 && (
                 <button
                   type="button"
                   onClick={handleClearAll}
@@ -116,13 +124,26 @@ const NotificationMenu = ({
                     ? classifyAdminNotification(lesson)
                     : null;
 
+                  const canDismiss = isAdmin
+                    ? isDismissibleAdminNotif(lesson.status)
+                    : true;
+
                   let labelText = "Notification:";
                   let subjectText = `${studentName}'s 1-on-1 Lesson`;
                   let labelColor = "text-foreground";
                   let bgColor = "bg-muted/50 border-border";
                   let showTime = true;
 
-                  if (lesson.status === "declined") {
+                  if (lesson.status === "pending") {
+                    labelText = isGroup
+                      ? "Pending Group Request:"
+                      : "Pending 1-on-1 Request:";
+                    subjectText = isGroup
+                      ? `${studentName} — ${cleanGroupTitle}`
+                      : studentName;
+                    labelColor = "text-amber-600 dark:text-amber-400";
+                    bgColor = "bg-amber-500/10 border-amber-500/30";
+                  } else if (lesson.status === "declined") {
                     labelText = "Declined:";
                     subjectText = `${studentName}'s 1-on-1 Lesson`;
                     labelColor = "text-destructive";
@@ -222,37 +243,40 @@ const NotificationMenu = ({
                             onClick={() => setIsOpen(false)}
                             className="flex-1 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold rounded-md border border-primary/20 transition-colors cursor-pointer flex justify-center items-center gap-1 h-8"
                           >
-                            Open <ArrowUpRight size={12} />
+                            {lesson.status === "pending" ? "Review" : "Open"}{" "}
+                            <ArrowUpRight size={12} />
                           </Link>
                         )}
-                        <form
-                          className="flex-1"
-                          action={async (formData) => {
-                            setLoadingId(`dismiss-${lesson.id}`);
-                            if (isAdmin)
-                              await acknowledgeCanceledAction(formData);
-                            else await dismissNotificationAction(formData);
-                            setLoadingId(null);
-                            router.refresh();
-                          }}
-                        >
-                          <input
-                            type="hidden"
-                            name="lesson_id"
-                            value={lesson.id}
-                          />
-                          <button
-                            type="submit"
-                            disabled={loadingId === `dismiss-${lesson.id}`}
-                            className="w-full py-1.5 bg-background hover:bg-muted text-foreground text-xs font-bold rounded-md border border-border transition-colors cursor-pointer flex justify-center items-center h-8 shadow-sm"
+                        {canDismiss && (
+                          <form
+                            className="flex-1"
+                            action={async (formData) => {
+                              setLoadingId(`dismiss-${lesson.id}`);
+                              if (isAdmin)
+                                await acknowledgeCanceledAction(formData);
+                              else await dismissNotificationAction(formData);
+                              setLoadingId(null);
+                              router.refresh();
+                            }}
                           >
-                            {loadingId === `dismiss-${lesson.id}` ? (
-                              <Loader2 size={12} className="animate-spin" />
-                            ) : (
-                              "Dismiss"
-                            )}
-                          </button>
-                        </form>
+                            <input
+                              type="hidden"
+                              name="lesson_id"
+                              value={lesson.id}
+                            />
+                            <button
+                              type="submit"
+                              disabled={loadingId === `dismiss-${lesson.id}`}
+                              className="w-full py-1.5 bg-background hover:bg-muted text-foreground text-xs font-bold rounded-md border border-border transition-colors cursor-pointer flex justify-center items-center h-8 shadow-sm"
+                            >
+                              {loadingId === `dismiss-${lesson.id}` ? (
+                                <Loader2 size={12} className="animate-spin" />
+                              ) : (
+                                "Dismiss"
+                              )}
+                            </button>
+                          </form>
+                        )}
                       </div>
                     </div>
                   );
@@ -315,7 +339,6 @@ export default function NavbarClient({
           }
         >
           <div className="flex justify-between h-16 items-center gap-3">
-            {/* LOGO SLOT — Strictly locked inside h-16 without resizing anything */}
             <Link
               href={user ? (isAdmin ? "/admin" : "/dashboard") : "/"}
               onClick={closeMenu}
@@ -419,7 +442,6 @@ export default function NavbarClient({
               </div>
             </div>
 
-            {/* MOBILE HEADER */}
             <div className="flex items-center gap-2 sm:gap-3 md:hidden shrink-0">
               {isDashboard && user && (
                 <div className="z-[60]">
@@ -444,7 +466,6 @@ export default function NavbarClient({
           </div>
         </div>
 
-        {/* MOBILE MENU DRAWER */}
         <div
           className={`theme-dashboard md:hidden absolute top-16 left-0 w-full bg-background border-b border-border shadow-xl px-4 pt-4 pb-8 flex-col items-center text-center gap-4 z-[40] ${isOpen ? "flex" : "hidden"}`}
         >

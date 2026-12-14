@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   restoreStudentAction,
   permanentlyDeleteStudentAction,
@@ -15,22 +16,55 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { RefreshCcw, Trash2, AlertTriangle } from "lucide-react";
+import { useStatusAlert } from "@/components/StatusAlert";
 
 export default function TrashCard({ student }: { student: any }) {
+  const router = useRouter();
+  const { showAlert } = useStatusAlert();
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const handleRestore = async () => {
     setIsProcessing(true);
-    await restoreStudentAction(student.id);
-    setIsProcessing(false);
+    try {
+      await restoreStudentAction(student.id);
+      showAlert({
+        status: "success",
+        title: "Profile Restored",
+        message: `${student.name} has been restored to your active roster.`,
+        onClose: () => router.refresh(),
+      });
+    } catch (err: any) {
+      showAlert({
+        status: "error",
+        title: "Restore Failed",
+        message: err?.message || "Could not restore student profile.",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handlePermanentDelete = async () => {
     setIsProcessing(true);
-    await permanentlyDeleteStudentAction(student.id);
-    setIsAlertOpen(false);
-    setIsProcessing(false);
+    try {
+      await permanentlyDeleteStudentAction(student.id);
+      setIsAlertOpen(false);
+      showAlert({
+        status: "canceled",
+        title: "Profile Permanently Deleted",
+        message: `${student.name} and all associated records have been erased.`,
+        onClose: () => router.refresh(),
+      });
+    } catch (err: any) {
+      showAlert({
+        status: "error",
+        title: "Delete Failed",
+        message: err?.message || "Could not permanently delete profile.",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   return (
@@ -48,7 +82,7 @@ export default function TrashCard({ student }: { student: any }) {
           <button
             onClick={handleRestore}
             disabled={isProcessing}
-            className="p-3 sm:w-auto text-emerald-600 dark:text-emerald-500 hover:bg-emerald-500/10 transition-all duration-200 active:scale-90 rounded-xl disabled:opacity-50"
+            className="p-3 sm:w-auto text-emerald-600 dark:text-emerald-500 hover:bg-emerald-500/10 transition-all duration-200 active:scale-90 rounded-xl disabled:opacity-50 cursor-pointer"
             title="Restore to Active Roster"
           >
             <RefreshCcw size={20} />
@@ -56,7 +90,7 @@ export default function TrashCard({ student }: { student: any }) {
           <button
             onClick={() => setIsAlertOpen(true)}
             disabled={isProcessing}
-            className="p-3 sm:w-auto text-destructive hover:bg-destructive/10 transition-all duration-200 active:scale-90 rounded-xl disabled:opacity-50"
+            className="p-3 sm:w-auto text-destructive hover:bg-destructive/10 transition-all duration-200 active:scale-90 rounded-xl disabled:opacity-50 cursor-pointer"
             title="Permanently Delete"
           >
             <Trash2 size={20} />
@@ -80,14 +114,14 @@ export default function TrashCard({ student }: { student: any }) {
           <DialogFooter className="flex gap-2 sm:justify-end mt-4">
             <Button
               variant="outline"
-              className="border-border hover:bg-muted"
+              className="border-border hover:bg-muted cursor-pointer"
               onClick={() => setIsAlertOpen(false)}
             >
               Cancel
             </Button>
             <Button
               variant="destructive"
-              className="sm:w-auto bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+              className="sm:w-auto bg-destructive hover:bg-destructive/90 text-destructive-foreground cursor-pointer"
               onClick={handlePermanentDelete}
               disabled={isProcessing}
             >
