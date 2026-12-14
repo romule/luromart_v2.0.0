@@ -5,7 +5,7 @@ export interface PreparedImage {
   originalWidth: number;
   originalHeight: number;
   sizeKb: number;
-  qualityTier: "retina" | "hd" | "low";
+  qualityTier: "retina" | "hd";
 }
 
 const ALLOWED_INPUT_TYPES = new Set([
@@ -47,6 +47,9 @@ export async function prepareImageForUpload(
     maxDimension?: number;
     quality?: number;
     recommendedMinWidth?: number;
+    minWidth?: number;
+    minHeight?: number;
+    requireLandscape?: boolean;
   },
 ): Promise<PreparedImage> {
   if (!ALLOWED_INPUT_TYPES.has(inputFile.type)) {
@@ -65,7 +68,24 @@ export async function prepareImageForUpload(
   const originalWidth = img.naturalWidth;
   const originalHeight = img.naturalHeight;
 
-  // Never upscale small photos — only scale down oversized camera/DSLR originals
+  if (options?.requireLandscape && originalWidth <= originalHeight) {
+    throw new Error(
+      `Hero backgrounds must be horizontal (landscape). This photo is ${originalWidth} × ${originalHeight}px — use My Works for vertical or square paintings.`,
+    );
+  }
+
+  if (
+    (options?.minWidth && originalWidth < options.minWidth) ||
+    (options?.minHeight && originalHeight < options.minHeight)
+  ) {
+    const reqW = options?.minWidth ?? 0;
+    const reqH = options?.minHeight ?? 0;
+    throw new Error(
+      `Image is too small (${originalWidth} × ${originalHeight}px). Hero backgrounds require at least ${reqW} × ${reqH}px so the homepage stays sharp.`,
+    );
+  }
+
+  // Never upscale — only scale down oversized camera/DSLR originals
   const largestSide = Math.max(originalWidth, originalHeight);
   const scale = largestSide > maxDimension ? maxDimension / largestSide : 1;
   const targetWidth = Math.max(1, Math.round(originalWidth * scale));
@@ -105,11 +125,7 @@ export async function prepareImageForUpload(
   }
 
   const qualityTier: PreparedImage["qualityTier"] =
-    targetWidth >= recommendedMinWidth
-      ? "retina"
-      : targetWidth >= 1280
-        ? "hd"
-        : "low";
+    targetWidth >= recommendedMinWidth ? "retina" : "hd";
 
   return {
     file: finalFile,

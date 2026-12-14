@@ -654,10 +654,6 @@ export default function AdminTabs({
     [individualBuckets],
   );
 
-  const isPillarCollapsed =
-    (pillar === "school" && schoolSection !== null) ||
-    (pillar === "website" && websitePage !== null);
-
   const isSchoolSectionCollapsed =
     pillar === "school" &&
     schoolSection === "lessons" &&
@@ -786,10 +782,11 @@ export default function AdminTabs({
             Welcome to Admin Panel
           </h2>
           <p className="text-sm text-muted-foreground mt-2 max-w-sm">
-            Choose <strong className="text-foreground">Website</strong>,{" "}
+            Choose a tab above —{" "}
+            <strong className="text-foreground">Website</strong>,{" "}
             <strong className="text-foreground">School</strong>, or{" "}
-            <strong className="text-foreground">Store</strong> from the left
-            sidebar to manage Luromart Studio.
+            <strong className="text-foreground">Store</strong> — to manage
+            Luromart Studio.
           </p>
           {alerts.schoolTotal > 0 && (
             <button
@@ -1206,140 +1203,439 @@ export default function AdminTabs({
     return null;
   };
 
-  return (
-    <div className="flex-1 min-h-0 flex flex-col w-full rounded-3xl border border-border bg-muted/45 dark:bg-card/40 p-3 sm:p-4 shadow-sm">
-      {/* MOBILE BREADCRUMB NAV (< lg) */}
-      <div className="shrink-0 flex flex-col gap-2 mb-3 lg:hidden">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => handleSelectPillar("website")}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-              pillar === "website"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card text-muted-foreground border border-border"
-            }`}
-          >
-            <Globe size={16} /> Website
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectPillar("school")}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-              pillar === "school"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card text-muted-foreground border border-border"
-            }`}
-          >
-            <GraduationCap size={16} /> School
-            <AlertBadge count={alerts.schoolTotal} />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectPillar("store")}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-              pillar === "store"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "bg-card text-muted-foreground border border-border"
-            }`}
-          >
-            <ShoppingBag size={16} /> Store
-          </button>
-        </div>
+  const globalPillars = [
+    {
+      id: "website" as const,
+      label: "Website",
+      icon: <Globe size={16} className="shrink-0" />,
+      alertCount: 0,
+    },
+    {
+      id: "school" as const,
+      label: "School",
+      icon: <GraduationCap size={16} className="shrink-0" />,
+      alertCount: alerts.schoolTotal,
+    },
+    {
+      id: "store" as const,
+      label: "Store",
+      icon: <ShoppingBag size={16} className="shrink-0" />,
+      alertCount: 0,
+    },
+  ];
 
-        {pillar === "website" && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {WEBSITE_PAGES.map((page) => (
+  return (
+    <div className="flex-1 min-h-0 flex flex-col w-full">
+      {/* SMOOTH CONNECTED FOLDER TABS */}
+      <div
+        role="tablist"
+        aria-label="Workspace Sections"
+        className="shrink-0 flex items-end gap-1.5 px-5 sm:px-6 relative z-10"
+      >
+        {globalPillars.map((tab) => {
+          const isActive = pillar === tab.id;
+          return (
+            <button
+              key={tab.id}
+              role="tab"
+              aria-selected={isActive}
+              type="button"
+              onClick={() => handleSelectPillar(tab.id)}
+              className={`relative flex items-center gap-2 px-4 sm:px-5 h-10 rounded-t-2xl text-sm whitespace-nowrap cursor-pointer transition-all duration-200 border-t border-x ${
+                isActive
+                  ? "bg-muted dark:bg-neutral-900 text-primary font-bold border-border border-b-0 -mb-px pb-[2px] z-20"
+                  : "bg-card/50 hover:bg-card/80 text-muted-foreground hover:text-foreground font-semibold border-border/60 border-b-0"
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+              <AlertBadge count={tab.alertCount} />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* CONNECTED WORKSPACE BODY */}
+      <div className="flex-1 min-h-0 flex flex-col w-full rounded-3xl border border-border bg-muted dark:bg-neutral-900 p-3 sm:p-4 shadow-sm relative z-0">
+        {/* MOBILE SUB-NAVIGATION (< lg) */}
+        <div className="shrink-0 flex flex-col gap-2 mb-3 lg:hidden">
+          {pillar === "website" && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {WEBSITE_PAGES.map((page) => (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => setWebsitePage(page.id)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                    websitePage === page.id
+                      ? "bg-primary/15 text-primary border-primary/30"
+                      : "bg-card text-muted-foreground border-border"
+                  }`}
+                >
+                  {page.icon} {page.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {pillar === "school" && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
               <button
-                key={page.id}
                 type="button"
-                onClick={() => setWebsitePage(page.id)}
+                onClick={() => handleSelectSchoolSection("lessons")}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                  websitePage === page.id
+                  schoolSection === "lessons"
                     ? "bg-primary/15 text-primary border-primary/30"
                     : "bg-card text-muted-foreground border-border"
                 }`}
               >
-                {page.icon} {page.label}
+                <BookOpenCheck size={14} /> Lessons
+                <AlertBadge count={alerts.lessonsTotal} />
               </button>
-            ))}
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => handleSelectSchoolSection("homework")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                  schoolSection === "homework"
+                    ? "bg-primary/15 text-primary border-primary/30"
+                    : "bg-card text-muted-foreground border-border"
+                }`}
+              >
+                <BookOpen size={14} /> Homework
+                <AlertBadge count={alerts.homeworkTotal} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectSchoolSection("directory")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                  schoolSection === "directory"
+                    ? "bg-primary/15 text-primary border-primary/30"
+                    : "bg-card text-muted-foreground border-border"
+                }`}
+              >
+                <FolderOpen size={14} /> Student Directory
+                <AlertBadge count={alerts.directoryTotal} />
+              </button>
+            </div>
+          )}
 
-        {pillar === "school" && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => handleSelectSchoolSection("lessons")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                schoolSection === "lessons"
-                  ? "bg-primary/15 text-primary border-primary/30"
-                  : "bg-card text-muted-foreground border-border"
-              }`}
-            >
-              <BookOpenCheck size={14} /> Lessons
-              <AlertBadge count={alerts.lessonsTotal} />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectSchoolSection("homework")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                schoolSection === "homework"
-                  ? "bg-primary/15 text-primary border-primary/30"
-                  : "bg-card text-muted-foreground border-border"
-              }`}
-            >
-              <BookOpen size={14} /> Homework
-              <AlertBadge count={alerts.homeworkTotal} />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectSchoolSection("directory")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                schoolSection === "directory"
-                  ? "bg-primary/15 text-primary border-primary/30"
-                  : "bg-card text-muted-foreground border-border"
-              }`}
-            >
-              <FolderOpen size={14} /> Student Directory
-              <AlertBadge count={alerts.directoryTotal} />
-            </button>
-          </div>
-        )}
+          {pillar === "school" && schoolSection === "lessons" && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => handleSelectCategory("individual")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                  lessonCategory === "individual"
+                    ? "bg-primary/15 text-primary border-primary/30"
+                    : "bg-card text-muted-foreground border-border"
+                }`}
+              >
+                Individual ({activeIndividualCount})
+                <AlertBadge count={alerts.individualTotal} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectCategory("group")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                  lessonCategory === "group"
+                    ? "bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30"
+                    : "bg-card text-muted-foreground border-border"
+                }`}
+              >
+                Group ({activeGroupCount})
+                <AlertBadge count={alerts.groupTotal} />
+              </button>
+            </div>
+          )}
 
-        {pillar === "school" && schoolSection === "lessons" && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => handleSelectCategory("individual")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                lessonCategory === "individual"
-                  ? "bg-primary/15 text-primary border-primary/30"
-                  : "bg-card text-muted-foreground border-border"
-              }`}
-            >
-              Individual ({activeIndividualCount})
-              <AlertBadge count={alerts.individualTotal} />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectCategory("group")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                lessonCategory === "group"
-                  ? "bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30"
-                  : "bg-card text-muted-foreground border-border"
-              }`}
-            >
-              Group ({activeGroupCount})
-              <AlertBadge count={alerts.groupTotal} />
-            </button>
-          </div>
-        )}
+          {pillar === "school" &&
+            schoolSection === "lessons" &&
+            lessonCategory && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {statusItems.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() =>
+                      setLessonStatus((prev) => (prev === st.id ? null : st.id))
+                    }
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer border transition-colors ${
+                      lessonStatus === st.id
+                        ? "bg-primary/15 text-primary border-primary/30"
+                        : "bg-card text-muted-foreground border-border"
+                    }`}
+                  >
+                    {st.label}
+                    {st.alertCount > 0 ? (
+                      <AlertBadge count={st.alertCount} />
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded bg-muted text-[10px]">
+                        {st.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+        </div>
 
-        {pillar === "school" &&
-          schoolSection === "lessons" &&
-          lessonCategory && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        {/* DESKTOP SUB-NAVIGATION COLUMNS + RIGHT WORKSPACE */}
+        <div className="flex-1 min-h-0 flex items-stretch gap-3 min-h-[520px] lg:min-h-0">
+          {/* COLUMN 2A: WEBSITE PAGES SUB-GROUP */}
+          <div
+            className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+              pillar === "website"
+                ? "w-52 opacity-100"
+                : "w-0 opacity-0 pointer-events-none -ml-3"
+            }`}
+          >
+            <div className="w-52 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
+              <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+                Website Pages
+              </p>
+              {WEBSITE_PAGES.map((page) => (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => setWebsitePage(page.id)}
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
+                    websitePage === page.id
+                      ? "bg-primary/12 text-primary font-bold shadow-xs"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    {page.icon}
+                    <span className="truncate">{page.label}</span>
+                  </span>
+                  <ChevronRight size={14} className="opacity-45 shrink-0" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* COLUMN 2B: SCHOOL SECTIONS (Lessons / Homework / Student Directory) */}
+          <div
+            className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+              pillar === "school"
+                ? isSchoolSectionCollapsed
+                  ? "w-[60px] opacity-100"
+                  : "w-56 opacity-100"
+                : "w-0 opacity-0 pointer-events-none -ml-3"
+            }`}
+          >
+            <div
+              className={`h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-x-hidden overflow-y-auto transition-all duration-300 ${
+                isSchoolSectionCollapsed ? "w-[60px]" : "w-56"
+              }`}
+            >
+              {isSchoolSectionCollapsed ? (
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory(null)}
+                  title="Expand School Menu"
+                  className="flex items-center justify-center h-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer mb-1 shrink-0"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              ) : (
+                <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+                  School
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => handleSelectSchoolSection("lessons")}
+                title={
+                  alerts.lessonsTotal > 0
+                    ? `Lessons (${alerts.lessonsTotal} new)`
+                    : "Lessons"
+                }
+                className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
+                  isSchoolSectionCollapsed
+                    ? "justify-center px-0"
+                    : "justify-between px-3.5"
+                } ${
+                  schoolSection === "lessons"
+                    ? "bg-primary/12 text-primary font-bold shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="relative">
+                    <BookOpenCheck size={18} className="shrink-0" />
+                    {isSchoolSectionCollapsed && (
+                      <RailDot count={alerts.lessonsTotal} />
+                    )}
+                  </span>
+                  {!isSchoolSectionCollapsed && (
+                    <span className="text-sm truncate">Lessons</span>
+                  )}
+                </span>
+                {!isSchoolSectionCollapsed && (
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <AlertBadge count={alerts.lessonsTotal} />
+                    <ChevronRight
+                      size={14}
+                      className={`shrink-0 transition-transform ${
+                        schoolSection === "lessons"
+                          ? "translate-x-0.5 text-primary"
+                          : "opacity-50"
+                      }`}
+                    />
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectSchoolSection("homework")}
+                title={
+                  alerts.homeworkTotal > 0
+                    ? `Homework (${alerts.homeworkTotal} new)`
+                    : "Homework"
+                }
+                className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
+                  isSchoolSectionCollapsed
+                    ? "justify-center px-0"
+                    : "justify-between px-3.5"
+                } ${
+                  schoolSection === "homework"
+                    ? "bg-primary/12 text-primary font-bold shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="relative">
+                    <BookOpen size={18} className="shrink-0" />
+                    {isSchoolSectionCollapsed && (
+                      <RailDot count={alerts.homeworkTotal} />
+                    )}
+                  </span>
+                  {!isSchoolSectionCollapsed && (
+                    <span className="text-sm truncate">Homework</span>
+                  )}
+                </span>
+                {!isSchoolSectionCollapsed && (
+                  <AlertBadge count={alerts.homeworkTotal} />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectSchoolSection("directory")}
+                title={
+                  alerts.directoryTotal > 0
+                    ? `Student Directory (${alerts.directoryTotal} new)`
+                    : "Student Directory"
+                }
+                className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
+                  isSchoolSectionCollapsed
+                    ? "justify-center px-0"
+                    : "justify-between px-3.5"
+                } ${
+                  schoolSection === "directory"
+                    ? "bg-primary/12 text-primary font-bold shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="relative">
+                    <FolderOpen size={18} className="shrink-0" />
+                    {isSchoolSectionCollapsed && (
+                      <RailDot count={alerts.directoryTotal} />
+                    )}
+                  </span>
+                  {!isSchoolSectionCollapsed && (
+                    <span className="text-sm truncate">Student Directory</span>
+                  )}
+                </span>
+                {!isSchoolSectionCollapsed && (
+                  <AlertBadge count={alerts.directoryTotal} />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* COLUMN 3: LESSONS CATEGORY (Individual / Group) */}
+          <div
+            className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+              pillar === "school" && schoolSection === "lessons"
+                ? "w-48 opacity-100"
+                : "w-0 opacity-0 pointer-events-none -ml-3"
+            }`}
+          >
+            <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
+              <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+                Lesson Type
+              </p>
+              <button
+                type="button"
+                onClick={() => handleSelectCategory("individual")}
+                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
+                  lessonCategory === "individual"
+                    ? "bg-primary/12 text-primary font-bold shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                }`}
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <User size={15} className="shrink-0" />
+                  <span className="truncate">Individual</span>
+                </span>
+                <span className="flex items-center gap-1 shrink-0">
+                  {alerts.individualTotal > 0 ? (
+                    <AlertBadge count={alerts.individualTotal} />
+                  ) : (
+                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
+                      {activeIndividualCount}
+                    </span>
+                  )}
+                  <ChevronRight size={13} className="opacity-50" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectCategory("group")}
+                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
+                  lessonCategory === "group"
+                    ? "bg-violet-500/15 text-violet-700 dark:text-violet-300 font-bold shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                }`}
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <Users size={15} className="shrink-0" />
+                  <span className="truncate">Group</span>
+                </span>
+                <span className="flex items-center gap-1 shrink-0">
+                  {alerts.groupTotal > 0 ? (
+                    <AlertBadge count={alerts.groupTotal} />
+                  ) : (
+                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
+                      {activeGroupCount}
+                    </span>
+                  )}
+                  <ChevronRight size={13} className="opacity-50" />
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* COLUMN 4: LESSON STATUS (Pending / Scheduled / Past / Canceled) */}
+          <div
+            className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+              pillar === "school" &&
+              schoolSection === "lessons" &&
+              lessonCategory !== null
+                ? "w-48 opacity-100"
+                : "w-0 opacity-0 pointer-events-none -ml-3"
+            }`}
+          >
+            <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
+              <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+                Status
+              </p>
               {statusItems.map((st) => (
                 <button
                   key={st.id}
@@ -1347,410 +1643,31 @@ export default function AdminTabs({
                   onClick={() =>
                     setLessonStatus((prev) => (prev === st.id ? null : st.id))
                   }
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer border transition-colors ${
+                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
                     lessonStatus === st.id
-                      ? "bg-primary/15 text-primary border-primary/30"
-                      : "bg-card text-muted-foreground border-border"
+                      ? "bg-primary/12 text-primary font-bold shadow-xs"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
                   }`}
                 >
-                  {st.label}
-                  {st.alertCount > 0 ? (
+                  <span className="flex items-center gap-2">
+                    {st.icon}
+                    <span>{st.label}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
                     <AlertBadge count={st.alertCount} />
-                  ) : (
-                    <span className="px-1.5 py-0.5 rounded bg-muted text-[10px]">
+                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
                       {st.count}
                     </span>
-                  )}
+                  </span>
                 </button>
               ))}
             </div>
-          )}
-      </div>
-
-      {/* DESKTOP PROGRESSIVE MAC-FINDER COLUMNS + RIGHT WORKSPACE */}
-      <div className="flex-1 min-h-0 flex items-stretch gap-3 min-h-[520px] lg:min-h-0">
-        {/* COLUMN 1: TOP-LEVEL PILLARS (Website / School / Store) */}
-        <aside
-          className={`hidden lg:flex flex-col shrink-0 rounded-2xl bg-card border border-border p-2 gap-1.5 transition-all duration-300 ease-out overflow-x-hidden overflow-y-auto ${
-            isPillarCollapsed ? "w-[60px]" : "w-52"
-          }`}
-        >
-          {isPillarCollapsed ? (
-            <button
-              type="button"
-              onClick={() => {
-                setWebsitePage(null);
-                setSchoolSection(null);
-                setLessonCategory(null);
-                setLessonStatus(null);
-              }}
-              title="Expand Main Navigation"
-              className="flex items-center justify-center h-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer mb-1 shrink-0"
-            >
-              <ChevronLeft size={16} />
-            </button>
-          ) : (
-            <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-              Workspace
-            </p>
-          )}
-
-          {[
-            {
-              id: "website" as const,
-              label: "Website",
-              icon: <Globe size={18} className="shrink-0" />,
-              hasChildren: true,
-              alertCount: 0,
-            },
-            {
-              id: "school" as const,
-              label: "School",
-              icon: <GraduationCap size={18} className="shrink-0" />,
-              hasChildren: true,
-              alertCount: alerts.schoolTotal,
-            },
-            {
-              id: "store" as const,
-              label: "Store",
-              icon: <ShoppingBag size={18} className="shrink-0" />,
-              hasChildren: false,
-              alertCount: 0,
-            },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelectPillar(item.id)}
-              title={
-                item.alertCount > 0
-                  ? `${item.label} (${item.alertCount} new)`
-                  : item.label
-              }
-              className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
-                isPillarCollapsed
-                  ? "justify-center px-0"
-                  : "justify-between px-3.5"
-              } ${
-                pillar === item.id
-                  ? "bg-primary/12 text-primary font-bold shadow-xs"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-              }`}
-            >
-              <span className="flex items-center gap-3 min-w-0">
-                <span className="relative">
-                  {item.icon}
-                  {isPillarCollapsed && <RailDot count={item.alertCount} />}
-                </span>
-                {!isPillarCollapsed && (
-                  <span className="text-sm truncate">{item.label}</span>
-                )}
-              </span>
-              {!isPillarCollapsed && (
-                <span className="flex items-center gap-1.5 shrink-0">
-                  <AlertBadge count={item.alertCount} />
-                  {item.hasChildren && (
-                    <ChevronRight
-                      size={15}
-                      className={`shrink-0 transition-transform ${
-                        pillar === item.id
-                          ? "translate-x-0.5 text-primary"
-                          : "opacity-50"
-                      }`}
-                    />
-                  )}
-                </span>
-              )}
-            </button>
-          ))}
-        </aside>
-
-        {/* COLUMN 2A: WEBSITE PAGES SUB-GROUP */}
-        <div
-          className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
-            pillar === "website"
-              ? "w-52 opacity-100"
-              : "w-0 opacity-0 pointer-events-none -ml-3"
-          }`}
-        >
-          <div className="w-52 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
-            <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-              Website Pages
-            </p>
-            {WEBSITE_PAGES.map((page) => (
-              <button
-                key={page.id}
-                type="button"
-                onClick={() => setWebsitePage(page.id)}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
-                  websitePage === page.id
-                    ? "bg-primary/12 text-primary font-bold shadow-xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-                }`}
-              >
-                <span className="flex items-center gap-2.5 truncate">
-                  {page.icon}
-                  <span className="truncate">{page.label}</span>
-                </span>
-                <ChevronRight size={14} className="opacity-45 shrink-0" />
-              </button>
-            ))}
           </div>
-        </div>
 
-        {/* COLUMN 2B: SCHOOL SECTIONS (Lessons / Homework / Student Directory) */}
-        <div
-          className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
-            pillar === "school"
-              ? isSchoolSectionCollapsed
-                ? "w-[60px] opacity-100"
-                : "w-56 opacity-100"
-              : "w-0 opacity-0 pointer-events-none -ml-3"
-          }`}
-        >
-          <div
-            className={`h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-x-hidden overflow-y-auto transition-all duration-300 ${
-              isSchoolSectionCollapsed ? "w-[60px]" : "w-56"
-            }`}
-          >
-            {isSchoolSectionCollapsed ? (
-              <button
-                type="button"
-                onClick={() => handleSelectCategory(null)}
-                title="Expand School Menu"
-                className="flex items-center justify-center h-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer mb-1 shrink-0"
-              >
-                <ChevronLeft size={16} />
-              </button>
-            ) : (
-              <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                School
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={() => handleSelectSchoolSection("lessons")}
-              title={
-                alerts.lessonsTotal > 0
-                  ? `Lessons (${alerts.lessonsTotal} new)`
-                  : "Lessons"
-              }
-              className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
-                isSchoolSectionCollapsed
-                  ? "justify-center px-0"
-                  : "justify-between px-3.5"
-              } ${
-                schoolSection === "lessons"
-                  ? "bg-primary/12 text-primary font-bold shadow-xs"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className="relative">
-                  <BookOpenCheck size={18} className="shrink-0" />
-                  {isSchoolSectionCollapsed && (
-                    <RailDot count={alerts.lessonsTotal} />
-                  )}
-                </span>
-                {!isSchoolSectionCollapsed && (
-                  <span className="text-sm truncate">Lessons</span>
-                )}
-              </span>
-              {!isSchoolSectionCollapsed && (
-                <span className="flex items-center gap-1.5 shrink-0">
-                  <AlertBadge count={alerts.lessonsTotal} />
-                  <ChevronRight
-                    size={14}
-                    className={`shrink-0 transition-transform ${
-                      schoolSection === "lessons"
-                        ? "translate-x-0.5 text-primary"
-                        : "opacity-50"
-                    }`}
-                  />
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSelectSchoolSection("homework")}
-              title={
-                alerts.homeworkTotal > 0
-                  ? `Homework (${alerts.homeworkTotal} new)`
-                  : "Homework"
-              }
-              className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
-                isSchoolSectionCollapsed
-                  ? "justify-center px-0"
-                  : "justify-between px-3.5"
-              } ${
-                schoolSection === "homework"
-                  ? "bg-primary/12 text-primary font-bold shadow-xs"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className="relative">
-                  <BookOpen size={18} className="shrink-0" />
-                  {isSchoolSectionCollapsed && (
-                    <RailDot count={alerts.homeworkTotal} />
-                  )}
-                </span>
-                {!isSchoolSectionCollapsed && (
-                  <span className="text-sm truncate">Homework</span>
-                )}
-              </span>
-              {!isSchoolSectionCollapsed && (
-                <AlertBadge count={alerts.homeworkTotal} />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSelectSchoolSection("directory")}
-              title={
-                alerts.directoryTotal > 0
-                  ? `Student Directory (${alerts.directoryTotal} new)`
-                  : "Student Directory"
-              }
-              className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
-                isSchoolSectionCollapsed
-                  ? "justify-center px-0"
-                  : "justify-between px-3.5"
-              } ${
-                schoolSection === "directory"
-                  ? "bg-primary/12 text-primary font-bold shadow-xs"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className="relative">
-                  <FolderOpen size={18} className="shrink-0" />
-                  {isSchoolSectionCollapsed && (
-                    <RailDot count={alerts.directoryTotal} />
-                  )}
-                </span>
-                {!isSchoolSectionCollapsed && (
-                  <span className="text-sm truncate">Student Directory</span>
-                )}
-              </span>
-              {!isSchoolSectionCollapsed && (
-                <AlertBadge count={alerts.directoryTotal} />
-              )}
-            </button>
+          {/* RIGHT CONTENT WINDOW */}
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-card rounded-2xl border border-border shadow-xs p-5 sm:p-7 overflow-hidden">
+            {renderRightContent()}
           </div>
-        </div>
-
-        {/* COLUMN 3: LESSONS CATEGORY (Individual / Group) */}
-        <div
-          className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
-            pillar === "school" && schoolSection === "lessons"
-              ? "w-48 opacity-100"
-              : "w-0 opacity-0 pointer-events-none -ml-3"
-          }`}
-        >
-          <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
-            <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-              Lesson Type
-            </p>
-            <button
-              type="button"
-              onClick={() => handleSelectCategory("individual")}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
-                lessonCategory === "individual"
-                  ? "bg-primary/12 text-primary font-bold shadow-xs"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-              }`}
-            >
-              <span className="flex items-center gap-2 truncate">
-                <User size={15} className="shrink-0" />
-                <span className="truncate">Individual</span>
-              </span>
-              <span className="flex items-center gap-1 shrink-0">
-                {alerts.individualTotal > 0 ? (
-                  <AlertBadge count={alerts.individualTotal} />
-                ) : (
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
-                    {activeIndividualCount}
-                  </span>
-                )}
-                <ChevronRight size={13} className="opacity-50" />
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSelectCategory("group")}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
-                lessonCategory === "group"
-                  ? "bg-violet-500/15 text-violet-700 dark:text-violet-300 font-bold shadow-xs"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-              }`}
-            >
-              <span className="flex items-center gap-2 truncate">
-                <Users size={15} className="shrink-0" />
-                <span className="truncate">Group</span>
-              </span>
-              <span className="flex items-center gap-1 shrink-0">
-                {alerts.groupTotal > 0 ? (
-                  <AlertBadge count={alerts.groupTotal} />
-                ) : (
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
-                    {activeGroupCount}
-                  </span>
-                )}
-                <ChevronRight size={13} className="opacity-50" />
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* COLUMN 4: LESSON STATUS (Pending / Scheduled / Past / Canceled) */}
-        <div
-          className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
-            pillar === "school" &&
-            schoolSection === "lessons" &&
-            lessonCategory !== null
-              ? "w-48 opacity-100"
-              : "w-0 opacity-0 pointer-events-none -ml-3"
-          }`}
-        >
-          <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
-            <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-              Status
-            </p>
-            {statusItems.map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() =>
-                  setLessonStatus((prev) => (prev === st.id ? null : st.id))
-                }
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
-                  lessonStatus === st.id
-                    ? "bg-primary/12 text-primary font-bold shadow-xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  {st.icon}
-                  <span>{st.label}</span>
-                </span>
-                <span className="flex items-center gap-1.5 shrink-0">
-                  <AlertBadge count={st.alertCount} />
-                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
-                    {st.count}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* RIGHT CONTENT WINDOW */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-card rounded-2xl border border-border shadow-xs p-5 sm:p-7 overflow-hidden">
-          {renderRightContent()}
         </div>
       </div>
     </div>
