@@ -38,6 +38,11 @@ import {
 import AdminGroupClassForm from "@/components/AdminGroupClassForm";
 import AdminStudentsDirectory from "@/components/AdminStudentsDirectory";
 import AdminHomeworkDirectory from "@/components/AdminHomeworkDirectory";
+import AdminMainPageEditor from "@/components/AdminMainPageEditor";
+import {
+  DEFAULT_MAIN_PAGE_CONTENT,
+  type MainPageContent,
+} from "@/lib/site-content";
 import {
   Dialog,
   DialogContent,
@@ -527,6 +532,7 @@ export default function AdminTabs({
   studentDirectory,
   homeworkItems = [],
   adminNotifications = [],
+  mainPageContent = DEFAULT_MAIN_PAGE_CONTENT,
   initialNav,
 }: {
   individualBuckets: {
@@ -544,6 +550,7 @@ export default function AdminTabs({
   studentDirectory: any[];
   homeworkItems?: any[];
   adminNotifications?: AdminNotifItem[];
+  mainPageContent?: MainPageContent;
   initialNav?: {
     pillar?: string;
     section?: string;
@@ -840,17 +847,21 @@ export default function AdminTabs({
             </span>
           </div>
 
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 rounded-2xl border border-dashed border-border bg-muted/25">
-            <div className="w-12 h-12 rounded-xl bg-background border border-border flex items-center justify-center text-primary mb-3 shadow-xs">
-              {activePageMeta.icon}
+          {websitePage === "main" ? (
+            <AdminMainPageEditor initialContent={mainPageContent} />
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 rounded-2xl border border-dashed border-border bg-muted/25">
+              <div className="w-12 h-12 rounded-xl bg-background border border-border flex items-center justify-center text-primary mb-3 shadow-xs">
+                {activePageMeta.icon}
+              </div>
+              <h3 className="font-bold text-base text-foreground">
+                {activePageMeta.label} Editor
+              </h3>
+              <p className="text-sm text-muted-foreground mt-1.5 max-w-md">
+                {activePageMeta.description}
+              </p>
             </div>
-            <h3 className="font-bold text-base text-foreground">
-              {activePageMeta.label} Editor
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1.5 max-w-md">
-              {activePageMeta.description}
-            </p>
-          </div>
+          )}
         </div>
       );
     }

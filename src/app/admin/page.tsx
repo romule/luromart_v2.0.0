@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import AdminTabs from "@/components/AdminTabs";
 import { isAdminEmail } from "@/lib/auth";
 import { ADMIN_NOTIF_STATUSES, type AdminNotifItem } from "@/lib/notifications";
+import { normalizeMainPageContent } from "@/lib/site-content";
 
 export default async function AdminDashboard({
   searchParams,
@@ -27,29 +28,36 @@ export default async function AdminDashboard({
   const resolvedSearchParams = await searchParams;
   const nowMs = Date.now();
 
-  const [lessonsRes, groupClassesRes, studentsRes] = await Promise.all([
-    supabase
-      .from("lessons")
-      .select(
-        `id, lesson_date, duration, student_id, status, topic, teacher_notes, lesson_type, group_class_id, students (name, surname, is_deleted, experience_level, parents (name))`,
-      )
-      .order("lesson_date", { ascending: true }),
-    supabase
-      .from("group_classes")
-      .select(
-        `*, lessons (id, status, student_id, students (name, surname, is_deleted, parents (name)))`,
-      )
-      .order("class_date", { ascending: true }),
-    supabase
-      .from("students")
-      .select(`*, parents (name), lessons (*)`)
-      .eq("is_deleted", false)
-      .order("name", { ascending: true }),
-  ]);
+  const [lessonsRes, groupClassesRes, studentsRes, mainPageRes] =
+    await Promise.all([
+      supabase
+        .from("lessons")
+        .select(
+          `id, lesson_date, duration, student_id, status, topic, teacher_notes, lesson_type, group_class_id, students (name, surname, is_deleted, experience_level, parents (name))`,
+        )
+        .order("lesson_date", { ascending: true }),
+      supabase
+        .from("group_classes")
+        .select(
+          `*, lessons (id, status, student_id, students (name, surname, is_deleted, parents (name)))`,
+        )
+        .order("class_date", { ascending: true }),
+      supabase
+        .from("students")
+        .select(`*, parents (name), lessons (*)`)
+        .eq("is_deleted", false)
+        .order("name", { ascending: true }),
+      supabase
+        .from("site_pages")
+        .select("content")
+        .eq("slug", "main")
+        .maybeSingle(),
+    ]);
 
   const allLessons = lessonsRes.data || [];
   const allGroupClasses = groupClassesRes.data || [];
   const studentDirectory = studentsRes.data || [];
+  const mainPageContent = normalizeMainPageContent(mainPageRes.data?.content);
 
   const isStudentActive = (studentRel: any) => {
     const s = Array.isArray(studentRel) ? studentRel[0] : studentRel;
@@ -165,6 +173,7 @@ export default async function AdminDashboard({
         studentDirectory={studentDirectory}
         homeworkItems={homeworkItems}
         adminNotifications={adminNotifications}
+        mainPageContent={mainPageContent}
         initialNav={resolvedSearchParams}
       />
     </div>
