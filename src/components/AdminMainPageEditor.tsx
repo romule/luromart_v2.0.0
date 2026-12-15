@@ -12,6 +12,8 @@ import {
   ExternalLink,
   ChevronDown,
   Search,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,9 +34,18 @@ import {
   type MainPageContent,
 } from "@/lib/site-content";
 import { prepareImageForUpload, type PreparedImage } from "@/lib/image-prep";
+import { CMS_ZONE_STYLES } from "@/lib/cms-zones";
 import { saveMainPageContentAction } from "@/actions/cms";
 import { useStatusAlert } from "@/components/StatusAlert";
 import { InfoViewProvider, InfoViewBox, useInfoView } from "./InfoView";
+
+type MainZoneKey = "title" | "subtitle" | "cta";
+
+const MAIN_ZONES = {
+  title: { name: "Main Header", style: CMS_ZONE_STYLES.amber },
+  subtitle: { name: "Sub-Header", style: CMS_ZONE_STYLES.sky },
+  cta: { name: "Button", style: CMS_ZONE_STYLES.emerald },
+} as const;
 
 const FOCAL_OPTIONS: Array<{ value: FocalPoint; label: string }> = [
   { value: "top", label: "Top" },
@@ -51,7 +62,7 @@ export default function AdminMainPageEditor({
     <InfoViewProvider
       defaultHint={{
         title: "Main Page Editor",
-        text: "Hover over any field or control to see how it affects the live homepage.",
+        text: "Match each colored tab below to the same colored box in the preview above.",
         tone: "default",
       }}
     >
@@ -89,6 +100,10 @@ function AdminMainPageEditorInner({
     initialContent.seo_description,
   );
   const [showSeo, setShowSeo] = useState(false);
+
+  // Visual guide state
+  const [showGuides, setShowGuides] = useState(true);
+  const [activeZone, setActiveZone] = useState<MainZoneKey | null>(null);
 
   const [preparedImage, setPreparedImage] = useState<PreparedImage | null>(
     null,
@@ -286,10 +301,24 @@ function AdminMainPageEditorInner({
     >
       {/* LIVE MINI-PREVIEW */}
       <div className="shrink-0 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Live Homepage Preview
-          </p>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Live Homepage Preview
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowGuides((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                showGuides
+                  ? "bg-primary/15 text-primary border-primary/30"
+                  : "bg-muted text-muted-foreground border-border hover:text-foreground"
+              }`}
+            >
+              {showGuides ? <Eye size={12} /> : <EyeOff size={12} />}
+              {showGuides ? "Color Guides: ON" : "Color Guides: OFF"}
+            </button>
+          </div>
           <a
             href="/"
             target="_blank"
@@ -300,7 +329,7 @@ function AdminMainPageEditorInner({
           </a>
         </div>
 
-        <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-border bg-slate-950 shadow-sm flex items-center justify-center">
+        <div className="relative w-full h-64 sm:h-72 rounded-2xl overflow-hidden border border-border bg-slate-950 shadow-sm flex items-center justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={activePreviewUrl}
@@ -314,118 +343,231 @@ function AdminMainPageEditorInner({
               backgroundColor: `rgba(0, 0, 0, ${overlayOpacity / 100})`,
             }}
           />
-          <div className="relative z-10 text-center px-6 flex flex-col items-center max-w-2xl">
-            <h3 className="text-2xl sm:text-4xl font-extrabold text-white drop-shadow-xl font-serif tracking-tight mb-2">
-              {title || DEFAULT_MAIN_PAGE_CONTENT.title}
-            </h3>
-            <p className="text-xs sm:text-base text-white/90 font-medium tracking-widest drop-shadow-md mb-4">
-              {subtitle || DEFAULT_MAIN_PAGE_CONTENT.subtitle}
-            </p>
-            <span className="bg-primary text-primary-foreground px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-lg">
-              {ctaLabel || DEFAULT_MAIN_PAGE_CONTENT.cta_label}
-            </span>
+
+          <div className="relative z-10 text-center px-6 flex flex-col items-center max-w-2xl gap-4">
+            {/* MAIN HEADER PREVIEW ZONE */}
+            <div className="relative pt-3">
+              {showGuides && (
+                <span
+                  className={`absolute -top-1.5 left-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.title.style.tab}`}
+                >
+                  {MAIN_ZONES.title.name}
+                </span>
+              )}
+              <div
+                className={`rounded-xl px-3 py-1 transition-all duration-200 ${
+                  showGuides
+                    ? `border-2 ${MAIN_ZONES.title.style.previewBorder} ${
+                        activeZone === "title"
+                          ? MAIN_ZONES.title.style.previewActive
+                          : ""
+                      }`
+                    : ""
+                }`}
+              >
+                <h3 className="text-2xl sm:text-4xl font-extrabold text-white drop-shadow-xl font-serif tracking-tight">
+                  {title || DEFAULT_MAIN_PAGE_CONTENT.title}
+                </h3>
+              </div>
+            </div>
+
+            {/* SUB-HEADER PREVIEW ZONE */}
+            <div className="relative pt-3">
+              {showGuides && (
+                <span
+                  className={`absolute -top-1.5 left-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.subtitle.style.tab}`}
+                >
+                  {MAIN_ZONES.subtitle.name}
+                </span>
+              )}
+              <div
+                className={`rounded-xl px-3 py-1 transition-all duration-200 ${
+                  showGuides
+                    ? `border-2 ${MAIN_ZONES.subtitle.style.previewBorder} ${
+                        activeZone === "subtitle"
+                          ? MAIN_ZONES.subtitle.style.previewActive
+                          : ""
+                      }`
+                    : ""
+                }`}
+              >
+                <p className="text-xs sm:text-base text-white/90 font-medium tracking-widest drop-shadow-md">
+                  {subtitle || DEFAULT_MAIN_PAGE_CONTENT.subtitle}
+                </p>
+              </div>
+            </div>
+
+            {/* CTA BUTTON PREVIEW ZONE */}
+            <div className="relative pt-3">
+              {showGuides && (
+                <span
+                  className={`absolute -top-1.5 left-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.cta.style.tab}`}
+                >
+                  {MAIN_ZONES.cta.name}
+                </span>
+              )}
+              <div
+                className={`rounded-xl p-1.5 transition-all duration-200 ${
+                  showGuides
+                    ? `border-2 ${MAIN_ZONES.cta.style.previewBorder} ${
+                        activeZone === "cta"
+                          ? MAIN_ZONES.cta.style.previewActive
+                          : ""
+                      }`
+                    : ""
+                }`}
+              >
+                <span className="inline-block bg-primary text-primary-foreground px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-lg">
+                  {ctaLabel || DEFAULT_MAIN_PAGE_CONTENT.cta_label}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
       {/* 2-COLUMN EDITOR GRID */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
         {/* LEFT: TEXT & BUTTON FIELDS */}
-        <div className="space-y-4 p-4 sm:p-5 rounded-2xl border border-border bg-muted/20">
+        <div className="space-y-5 p-4 sm:p-5 rounded-2xl border border-border bg-muted/20">
           <h3 className="text-sm font-bold text-foreground border-b border-border pb-2.5">
             Hero Text & Button
           </h3>
 
+          {/* MAIN HEADER INPUT (AMBER) */}
           <div
-            className="space-y-1.5"
-            {...bindInfo({
-              title: "Main Header",
-              text: "The large centerpiece headline displayed in the middle of the homepage.",
-              tone: "info",
-            })}
+            className="flex flex-col"
+            onMouseEnter={() => setActiveZone("title")}
+            onMouseLeave={() => setActiveZone(null)}
+            onFocus={() => setActiveZone("title")}
+            onBlur={() => setActiveZone(null)}
           >
-            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-              Main Header
-            </label>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={100}
-              required
-              placeholder="e.g. Liudmyla Romashchenko"
-              className="bg-background border-input h-10 rounded-xl"
-            />
-          </div>
-
-          <div
-            className="space-y-1.5"
-            {...bindInfo({
-              title: "Sub-Header / Tagline",
-              text: "Short line right underneath the main headline (e.g., Painter. Artist. Designer.).",
-              tone: "info",
-            })}
-          >
-            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-              Sub-Header
-            </label>
-            <Input
-              value={subtitle}
-              onChange={(e) => setSubtitle(e.target.value)}
-              maxLength={180}
-              required
-              placeholder="e.g. Painter. Artist. Designer."
-              className="bg-background border-input h-10 rounded-xl"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex items-end pl-3">
+              <span
+                className={`px-2.5 py-0.5 rounded-t-lg text-[10px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.title.style.tab}`}
+              >
+                {MAIN_ZONES.title.name}
+              </span>
+            </div>
             <div
-              className="space-y-1.5"
+              className={`rounded-xl rounded-tl-none border-2 bg-background p-2 transition-all ${MAIN_ZONES.title.style.inputBox}`}
               {...bindInfo({
-                title: "Button Text",
-                text: "Short call-to-action label shown on the main homepage button.",
+                title: "Main Header",
+                text: "The large centerpiece headline displayed in the middle of the homepage.",
                 tone: "info",
               })}
             >
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                Button Text
-              </label>
               <Input
-                value={ctaLabel}
-                onChange={(e) => setCtaLabel(e.target.value)}
-                maxLength={40}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={100}
                 required
-                placeholder="e.g. GET TO KNOW"
-                className="bg-background border-input h-10 rounded-xl"
+                placeholder="e.g. Liudmyla Romashchenko"
+                className="border-0 shadow-none focus-visible:ring-0 h-9 bg-transparent px-2"
               />
             </div>
+          </div>
 
+          {/* SUB-HEADER INPUT (SKY) */}
+          <div
+            className="flex flex-col"
+            onMouseEnter={() => setActiveZone("subtitle")}
+            onMouseLeave={() => setActiveZone(null)}
+            onFocus={() => setActiveZone("subtitle")}
+            onBlur={() => setActiveZone(null)}
+          >
+            <div className="flex items-end pl-3">
+              <span
+                className={`px-2.5 py-0.5 rounded-t-lg text-[10px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.subtitle.style.tab}`}
+              >
+                {MAIN_ZONES.subtitle.name}
+              </span>
+            </div>
             <div
-              className="space-y-1.5"
+              className={`rounded-xl rounded-tl-none border-2 bg-background p-2 transition-all ${MAIN_ZONES.subtitle.style.inputBox}`}
               {...bindInfo({
-                title: "Button Link",
-                text: "Which page opens when a visitor clicks the main button.",
+                title: "Sub-Header / Tagline",
+                text: "Short line right underneath the main headline (e.g., Painter. Artist. Designer.).",
                 tone: "info",
               })}
             >
-              <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                Button Opens Page
-              </label>
-              <Select
-                value={ctaHref}
-                onValueChange={(val) => val && setCtaHref(val)}
+              <Input
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                maxLength={180}
+                required
+                placeholder="e.g. Painter. Artist. Designer."
+                className="border-0 shadow-none focus-visible:ring-0 h-9 bg-transparent px-2"
+              />
+            </div>
+          </div>
+
+          {/* BUTTON TEXT & LINK (EMERALD) */}
+          <div
+            className="flex flex-col"
+            onMouseEnter={() => setActiveZone("cta")}
+            onMouseLeave={() => setActiveZone(null)}
+            onFocus={() => setActiveZone("cta")}
+            onBlur={() => setActiveZone(null)}
+          >
+            <div className="flex items-end pl-3">
+              <span
+                className={`px-2.5 py-0.5 rounded-t-lg text-[10px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.cta.style.tab}`}
               >
-                <SelectTrigger className="w-full h-10 rounded-xl bg-background font-medium text-foreground">
-                  <SelectValue>{ctaRouteLabel}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {ALLOWED_CTA_ROUTES.map((route) => (
-                    <SelectItem key={route.href} value={route.href}>
-                      {route.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {MAIN_ZONES.cta.name}
+              </span>
+            </div>
+            <div
+              className={`rounded-xl rounded-tl-none border-2 bg-background p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 transition-all ${MAIN_ZONES.cta.style.inputBox}`}
+            >
+              <div
+                className="space-y-1"
+                {...bindInfo({
+                  title: "Button Text",
+                  text: "Short call-to-action label shown on the main homepage button.",
+                  tone: "info",
+                })}
+              >
+                <label className="text-[11px] font-semibold text-muted-foreground block">
+                  Button Label
+                </label>
+                <Input
+                  value={ctaLabel}
+                  onChange={(e) => setCtaLabel(e.target.value)}
+                  maxLength={40}
+                  required
+                  placeholder="e.g. GET TO KNOW"
+                  className="bg-muted/30 border-border h-9 rounded-lg"
+                />
+              </div>
+
+              <div
+                className="space-y-1"
+                {...bindInfo({
+                  title: "Button Link",
+                  text: "Which page opens when a visitor clicks the main button.",
+                  tone: "info",
+                })}
+              >
+                <label className="text-[11px] font-semibold text-muted-foreground block">
+                  Opens Page
+                </label>
+                <Select
+                  value={ctaHref}
+                  onValueChange={(val) => val && setCtaHref(val)}
+                >
+                  <SelectTrigger className="w-full h-9 rounded-lg bg-muted/30 font-medium text-foreground">
+                    <SelectValue>{ctaRouteLabel}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ALLOWED_CTA_ROUTES.map((route) => (
+                      <SelectItem key={route.href} value={route.href}>
+                        {route.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
 
@@ -490,8 +632,8 @@ function AdminMainPageEditorInner({
           </div>
         </div>
 
-        {/* RIGHT: BACKGROUND ARTWORK UPLOAD + FRAMING + INFO VIEW */}
-        <div className="space-y-4 p-4 sm:p-5 rounded-2xl border border-border bg-muted/20">
+        {/* RIGHT: BACKGROUND ARTWORK UPLOAD + FRAMING (MATCHES LEFT CARD) */}
+        <div className="space-y-5 p-4 sm:p-5 rounded-2xl border border-border bg-muted/20 flex flex-col">
           <div className="flex items-center justify-between border-b border-border pb-2.5">
             <h3 className="text-sm font-bold text-foreground">
               Background Artwork
@@ -632,7 +774,9 @@ function AdminMainPageEditorInner({
             </div>
           </div>
 
-          <InfoViewBox />
+          <div className="mt-auto">
+            <InfoViewBox />
+          </div>
         </div>
       </div>
 
