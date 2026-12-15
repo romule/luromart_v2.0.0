@@ -37,6 +37,7 @@ import { prepareImageForUpload, type PreparedImage } from "@/lib/image-prep";
 import { CMS_ZONE_STYLES } from "@/lib/cms-zones";
 import { saveMainPageContentAction } from "@/actions/cms";
 import { useStatusAlert } from "@/components/StatusAlert";
+import AiMagicButton from "@/components/AiMagicButton";
 import { InfoViewProvider, InfoViewBox, useInfoView } from "./InfoView";
 
 type MainZoneKey = "title" | "subtitle" | "cta";
@@ -450,7 +451,7 @@ function AdminMainPageEditorInner({
               </span>
             </div>
             <div
-              className={`rounded-xl rounded-tl-none border-2 bg-background p-2 transition-all ${MAIN_ZONES.title.style.inputBox}`}
+              className={`rounded-xl rounded-tl-none border-2 bg-background p-2 flex items-center gap-1.5 transition-all ${MAIN_ZONES.title.style.inputBox}`}
               {...bindInfo({
                 title: "Main Header",
                 text: "The large centerpiece headline displayed in the middle of the homepage.",
@@ -463,7 +464,13 @@ function AdminMainPageEditorInner({
                 maxLength={100}
                 required
                 placeholder="e.g. Liudmyla Romashchenko"
-                className="border-0 shadow-none focus-visible:ring-0 h-9 bg-transparent px-2"
+                className="border-0 shadow-none focus-visible:ring-0 h-9 bg-transparent px-2 flex-1"
+              />
+              <AiMagicButton
+                fieldKey="main.title"
+                currentValue={title}
+                extraContext={`Sub-header: ${subtitle}`}
+                onSelect={setTitle}
               />
             </div>
           </div>
@@ -484,7 +491,7 @@ function AdminMainPageEditorInner({
               </span>
             </div>
             <div
-              className={`rounded-xl rounded-tl-none border-2 bg-background p-2 transition-all ${MAIN_ZONES.subtitle.style.inputBox}`}
+              className={`rounded-xl rounded-tl-none border-2 bg-background p-2 flex items-center gap-1.5 transition-all ${MAIN_ZONES.subtitle.style.inputBox}`}
               {...bindInfo({
                 title: "Sub-Header / Tagline",
                 text: "Short line right underneath the main headline (e.g., Painter. Artist. Designer.).",
@@ -497,7 +504,13 @@ function AdminMainPageEditorInner({
                 maxLength={180}
                 required
                 placeholder="e.g. Painter. Artist. Designer."
-                className="border-0 shadow-none focus-visible:ring-0 h-9 bg-transparent px-2"
+                className="border-0 shadow-none focus-visible:ring-0 h-9 bg-transparent px-2 flex-1"
+              />
+              <AiMagicButton
+                fieldKey="main.subtitle"
+                currentValue={subtitle}
+                extraContext={`Main header: ${title}`}
+                onSelect={setSubtitle}
               />
             </div>
           </div>
@@ -531,14 +544,22 @@ function AdminMainPageEditorInner({
                 <label className="text-[11px] font-semibold text-muted-foreground block">
                   Button Label
                 </label>
-                <Input
-                  value={ctaLabel}
-                  onChange={(e) => setCtaLabel(e.target.value)}
-                  maxLength={40}
-                  required
-                  placeholder="e.g. GET TO KNOW"
-                  className="bg-muted/30 border-border h-9 rounded-lg"
-                />
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    value={ctaLabel}
+                    onChange={(e) => setCtaLabel(e.target.value)}
+                    maxLength={40}
+                    required
+                    placeholder="e.g. GET TO KNOW"
+                    className="bg-muted/30 border-border h-9 rounded-lg flex-1"
+                  />
+                  <AiMagicButton
+                    fieldKey="main.cta_label"
+                    currentValue={ctaLabel}
+                    extraContext={`Opens page: ${ctaRouteLabel}`}
+                    onSelect={setCtaLabel}
+                  />
+                </div>
               </div>
 
               <div
@@ -600,13 +621,21 @@ function AdminMainPageEditorInner({
                   <label className="text-xs font-semibold text-muted-foreground block">
                     Search Title (leave blank for automatic)
                   </label>
-                  <Input
-                    value={seoTitle}
-                    onChange={(e) => setSeoTitle(e.target.value)}
-                    maxLength={70}
-                    placeholder={`${title} — Luromart Studio`}
-                    className="bg-background border-input h-9 rounded-xl text-sm"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      value={seoTitle}
+                      onChange={(e) => setSeoTitle(e.target.value)}
+                      maxLength={70}
+                      placeholder={`${title} — Luromart Studio`}
+                      className="bg-background border-input h-9 rounded-xl text-sm flex-1"
+                    />
+                    <AiMagicButton
+                      fieldKey="main.seo_title"
+                      currentValue={seoTitle}
+                      extraContext={`Main header: ${title}, Sub-header: ${subtitle}`}
+                      onSelect={setSeoTitle}
+                    />
+                  </div>
                 </div>
                 <div
                   className="space-y-1.5"
@@ -619,20 +648,28 @@ function AdminMainPageEditorInner({
                   <label className="text-xs font-semibold text-muted-foreground block">
                     Search Description (leave blank for automatic)
                   </label>
-                  <Textarea
-                    value={seoDescription}
-                    onChange={(e) => setSeoDescription(e.target.value)}
-                    maxLength={170}
-                    placeholder="Original paintings, custom portraits, and art classes in Halifax, Nova Scotia."
-                    className="bg-background border-input rounded-xl text-sm min-h-[76px]"
-                  />
+                  <div className="flex items-start gap-1.5">
+                    <Textarea
+                      value={seoDescription}
+                      onChange={(e) => setSeoDescription(e.target.value)}
+                      maxLength={170}
+                      placeholder="Original paintings, custom portraits, and art classes in Halifax, Nova Scotia."
+                      className="bg-background border-input rounded-xl text-sm min-h-[76px] flex-1"
+                    />
+                    <AiMagicButton
+                      fieldKey="main.seo_description"
+                      currentValue={seoDescription}
+                      extraContext={`Main header: ${title}, Sub-header: ${subtitle}`}
+                      onSelect={setSeoDescription}
+                    />
+                  </div>
                 </div>
               </div>
             )}
           </div>
         </div>
 
-        {/* RIGHT: BACKGROUND ARTWORK UPLOAD + FRAMING (MATCHES LEFT CARD) */}
+        {/* RIGHT: BACKGROUND ARTWORK UPLOAD + FRAMING */}
         <div className="space-y-5 p-4 sm:p-5 rounded-2xl border border-border bg-muted/20 flex flex-col">
           <div className="flex items-center justify-between border-b border-border pb-2.5">
             <h3 className="text-sm font-bold text-foreground">
