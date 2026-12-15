@@ -61,6 +61,7 @@ import {
   type AdminNotifItem,
 } from "@/lib/notifications";
 import { acknowledgeAdminNotificationsBatchAction } from "@/actions/admin";
+import { useLocale } from "@/components/LocaleProvider";
 
 type AdminPillar = "website" | "school" | "store" | null;
 type WebsitePage =
@@ -559,6 +560,7 @@ export default function AdminTabs({
   };
 }) {
   const router = useRouter();
+  const { tAdmin } = useLocale();
   const [pillar, setPillar] = useState<AdminPillar>(null);
   const [websitePage, setWebsitePage] = useState<WebsitePage>(null);
   const [schoolSection, setSchoolSection] = useState<SchoolSection>(null);
@@ -695,7 +697,7 @@ export default function AdminTabs({
   const statusItems = [
     {
       id: "pending" as const,
-      label: "Pending",
+      label: tAdmin.school.pending,
       icon: <Clock size={16} className="text-amber-500" />,
       count: activeBuckets?.pending.length || 0,
       alertCount:
@@ -705,7 +707,7 @@ export default function AdminTabs({
     },
     {
       id: "scheduled" as const,
-      label: "Scheduled",
+      label: tAdmin.school.scheduled,
       icon: <Calendar size={16} className="text-emerald-500" />,
       count: activeBuckets?.scheduled.length || 0,
       alertCount:
@@ -715,14 +717,14 @@ export default function AdminTabs({
     },
     {
       id: "past" as const,
-      label: "Past",
+      label: tAdmin.school.past,
       icon: <History size={16} className="text-muted-foreground" />,
       count: activeBuckets?.past.length || 0,
       alertCount: 0,
     },
     {
       id: "canceled" as const,
-      label: "Canceled",
+      label: tAdmin.school.canceled,
       icon: <Trash2 size={16} className="text-destructive" />,
       count: activeBuckets?.canceled.length || 0,
       alertCount:
@@ -754,7 +756,7 @@ export default function AdminTabs({
   const renderLaunchGroupDialog = () => (
     <Dialog open={isCreateGroupOpen} onOpenChange={setIsCreateGroupOpen}>
       <DialogTrigger className="bg-primary hover:bg-primary/90 text-primary-foreground px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all shadow-sm cursor-pointer whitespace-nowrap">
-        <PlusCircle size={16} /> Launch New Group
+        <PlusCircle size={16} /> {tAdmin.school.launchGroup}
       </DialogTrigger>
       <DialogContent className="theme-dashboard sm:max-w-3xl bg-background border-border max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -779,14 +781,10 @@ export default function AdminTabs({
             <LayoutDashboard size={30} className="text-muted-foreground/70" />
           </div>
           <h2 className="text-xl font-bold text-foreground">
-            Welcome to Admin Panel
+            {tAdmin.welcome.title}
           </h2>
           <p className="text-sm text-muted-foreground mt-2 max-w-sm">
-            Choose a tab above —{" "}
-            <strong className="text-foreground">Website</strong>,{" "}
-            <strong className="text-foreground">School</strong>, or{" "}
-            <strong className="text-foreground">Store</strong> — to manage
-            Luromart Studio.
+            {tAdmin.welcome.description}
           </p>
           {alerts.schoolTotal > 0 && (
             <button
@@ -811,11 +809,10 @@ export default function AdminTabs({
               <Globe size={26} className="text-primary" />
             </div>
             <h2 className="text-xl font-bold text-foreground">
-              Website Content Manager
+              {tAdmin.websitePages.managerTitle}
             </h2>
             <p className="text-sm text-muted-foreground mt-2 max-w-sm">
-              Select a public page from the left column to edit its text,
-              artwork, and contact details.
+              {tAdmin.websitePages.managerHint}
             </p>
           </div>
         );
@@ -829,10 +826,10 @@ export default function AdminTabs({
               <span className="text-primary">{activePageMeta.icon}</span>
               <div>
                 <h2 className="font-bold text-xl text-foreground leading-tight">
-                  {activePageMeta.label} Page
+                  {tAdmin.websitePages[activePageMeta.id]}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Public route:{" "}
+                  {tAdmin.websitePages.publicRoute}{" "}
                   <code className="px-1.5 py-0.5 rounded bg-muted text-foreground font-mono text-[11px]">
                     {activePageMeta.route}
                   </code>
@@ -840,7 +837,7 @@ export default function AdminTabs({
               </div>
             </div>
             <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-              CMS Ready
+              {tAdmin.websitePages.cmsReady}
             </span>
           </div>
 
@@ -869,10 +866,11 @@ export default function AdminTabs({
           <div className="w-16 h-16 rounded-2xl bg-muted/70 border border-border flex items-center justify-center mb-4">
             <ShoppingBag size={28} className="text-muted-foreground/70" />
           </div>
-          <h2 className="text-xl font-bold text-foreground">Online Store</h2>
+          <h2 className="text-xl font-bold text-foreground">
+            {tAdmin.store.title}
+          </h2>
           <p className="text-sm text-muted-foreground mt-2 max-w-sm">
-            Product listings, custom portrait commissions, paint-by-numbers
-            kits, analytics, and order tracking will live here.
+            {tAdmin.store.description}
           </p>
         </div>
       );
@@ -1206,19 +1204,19 @@ export default function AdminTabs({
   const globalPillars = [
     {
       id: "website" as const,
-      label: "Website",
+      label: tAdmin.pillars.website,
       icon: <Globe size={16} className="shrink-0" />,
       alertCount: 0,
     },
     {
       id: "school" as const,
-      label: "School",
+      label: tAdmin.pillars.school,
       icon: <GraduationCap size={16} className="shrink-0" />,
       alertCount: alerts.schoolTotal,
     },
     {
       id: "store" as const,
-      label: "Store",
+      label: tAdmin.pillars.store,
       icon: <ShoppingBag size={16} className="shrink-0" />,
       alertCount: 0,
     },
@@ -1272,7 +1270,7 @@ export default function AdminTabs({
                       : "bg-card text-muted-foreground border-border"
                   }`}
                 >
-                  {page.icon} {page.label}
+                  {page.icon} {tAdmin.websitePages[page.id]}
                 </button>
               ))}
             </div>
@@ -1289,7 +1287,7 @@ export default function AdminTabs({
                     : "bg-card text-muted-foreground border-border"
                 }`}
               >
-                <BookOpenCheck size={14} /> Lessons
+                <BookOpenCheck size={14} /> {tAdmin.school.lessons}
                 <AlertBadge count={alerts.lessonsTotal} />
               </button>
               <button
@@ -1301,7 +1299,7 @@ export default function AdminTabs({
                     : "bg-card text-muted-foreground border-border"
                 }`}
               >
-                <BookOpen size={14} /> Homework
+                <BookOpen size={14} /> {tAdmin.school.homework}
                 <AlertBadge count={alerts.homeworkTotal} />
               </button>
               <button
@@ -1313,7 +1311,7 @@ export default function AdminTabs({
                     : "bg-card text-muted-foreground border-border"
                 }`}
               >
-                <FolderOpen size={14} /> Student Directory
+                <FolderOpen size={14} /> {tAdmin.school.directory}
                 <AlertBadge count={alerts.directoryTotal} />
               </button>
             </div>
@@ -1330,7 +1328,7 @@ export default function AdminTabs({
                     : "bg-card text-muted-foreground border-border"
                 }`}
               >
-                Individual ({activeIndividualCount})
+                {tAdmin.school.individual} ({activeIndividualCount})
                 <AlertBadge count={alerts.individualTotal} />
               </button>
               <button
@@ -1342,7 +1340,7 @@ export default function AdminTabs({
                     : "bg-card text-muted-foreground border-border"
                 }`}
               >
-                Group ({activeGroupCount})
+                {tAdmin.school.group} ({activeGroupCount})
                 <AlertBadge count={alerts.groupTotal} />
               </button>
             </div>
@@ -1391,7 +1389,7 @@ export default function AdminTabs({
           >
             <div className="w-52 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
               <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                Website Pages
+                {tAdmin.websitePages.sectionTitle}
               </p>
               {WEBSITE_PAGES.map((page) => (
                 <button
@@ -1406,7 +1404,9 @@ export default function AdminTabs({
                 >
                   <span className="flex items-center gap-2.5 truncate">
                     {page.icon}
-                    <span className="truncate">{page.label}</span>
+                    <span className="truncate">
+                      {tAdmin.websitePages[page.id]}
+                    </span>
                   </span>
                   <ChevronRight size={14} className="opacity-45 shrink-0" />
                 </button>
@@ -1440,7 +1440,7 @@ export default function AdminTabs({
                 </button>
               ) : (
                 <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                  School
+                  {tAdmin.school.sectionTitle}
                 </p>
               )}
 
@@ -1470,7 +1470,9 @@ export default function AdminTabs({
                     )}
                   </span>
                   {!isSchoolSectionCollapsed && (
-                    <span className="text-sm truncate">Lessons</span>
+                    <span className="text-sm truncate">
+                      {tAdmin.school.lessons}
+                    </span>
                   )}
                 </span>
                 {!isSchoolSectionCollapsed && (
@@ -1514,7 +1516,9 @@ export default function AdminTabs({
                     )}
                   </span>
                   {!isSchoolSectionCollapsed && (
-                    <span className="text-sm truncate">Homework</span>
+                    <span className="text-sm truncate">
+                      {tAdmin.school.homework}
+                    </span>
                   )}
                 </span>
                 {!isSchoolSectionCollapsed && (
@@ -1548,7 +1552,9 @@ export default function AdminTabs({
                     )}
                   </span>
                   {!isSchoolSectionCollapsed && (
-                    <span className="text-sm truncate">Student Directory</span>
+                    <span className="text-sm truncate">
+                      {tAdmin.school.directory}
+                    </span>
                   )}
                 </span>
                 {!isSchoolSectionCollapsed && (
@@ -1568,7 +1574,7 @@ export default function AdminTabs({
           >
             <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
               <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                Lesson Type
+                {tAdmin.school.lessonType}
               </p>
               <button
                 type="button"
@@ -1581,7 +1587,7 @@ export default function AdminTabs({
               >
                 <span className="flex items-center gap-2 truncate">
                   <User size={15} className="shrink-0" />
-                  <span className="truncate">Individual</span>
+                  <span className="truncate">{tAdmin.school.individual}</span>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                   {alerts.individualTotal > 0 ? (
@@ -1606,7 +1612,7 @@ export default function AdminTabs({
               >
                 <span className="flex items-center gap-2 truncate">
                   <Users size={15} className="shrink-0" />
-                  <span className="truncate">Group</span>
+                  <span className="truncate">{tAdmin.school.group}</span>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                   {alerts.groupTotal > 0 ? (
@@ -1634,7 +1640,7 @@ export default function AdminTabs({
           >
             <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
               <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                Status
+                {tAdmin.school.status}
               </p>
               {statusItems.map((st) => (
                 <button

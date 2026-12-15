@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { LanguageSwitcher, useLocale } from "@/components/LocaleProvider";
 import {
   ChevronDown,
   Palette,
@@ -439,6 +440,7 @@ export default function NavbarClient({
               )}
               <div className="flex items-center h-8 pl-4 ml-1 border-l border-border">
                 <ThemeToggle />
+                <LanguageSwitcher />
               </div>
             </div>
 

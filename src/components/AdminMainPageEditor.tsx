@@ -14,6 +14,7 @@ import {
   Search,
   Eye,
   EyeOff,
+  Languages,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,12 +33,20 @@ import {
   getObjectPosition,
   type FocalPoint,
   type MainPageContent,
+  type MainPageLocalizedFields,
 } from "@/lib/site-content";
 import { prepareImageForUpload, type PreparedImage } from "@/lib/image-prep";
 import { CMS_ZONE_STYLES } from "@/lib/cms-zones";
 import { saveMainPageContentAction } from "@/actions/cms";
+import { translateMainPageFieldsAction } from "@/actions/ai";
 import { useStatusAlert } from "@/components/StatusAlert";
 import AiMagicButton from "@/components/AiMagicButton";
+import { useLocale } from "@/components/LocaleProvider";
+import {
+  PUBLIC_LOCALES,
+  PUBLIC_LOCALE_META,
+  type PublicLocale,
+} from "@/i18n/config";
 import { InfoViewProvider, InfoViewBox, useInfoView } from "./InfoView";
 
 type MainZoneKey = "title" | "subtitle" | "cta";
@@ -63,7 +72,7 @@ export default function AdminMainPageEditor({
     <InfoViewProvider
       defaultHint={{
         title: "Main Page Editor",
-        text: "Match each colored tab below to the same colored box in the preview above.",
+        text: "Switch between EN / UA / PL / RU tabs to edit each language, or click Auto-Translate to fill all 4 at once.",
         tone: "default",
       }}
     >
@@ -80,11 +89,14 @@ function AdminMainPageEditorInner({
   const router = useRouter();
   const { showAlert } = useStatusAlert();
   const { bindInfo } = useInfoView();
+  const { tAdmin } = useLocale();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [title, setTitle] = useState(initialContent.title);
-  const [subtitle, setSubtitle] = useState(initialContent.subtitle);
-  const [ctaLabel, setCtaLabel] = useState(initialContent.cta_label);
+  const [editLocale, setEditLocale] = useState<PublicLocale>("en");
+  const [translations, setTranslations] = useState<
+    Record<PublicLocale, MainPageLocalizedFields>
+  >(initialContent.translations);
+
   const [ctaHref, setCtaHref] = useState(initialContent.cta_href);
   const [bgImageUrl, setBgImageUrl] = useState(initialContent.bg_image_url);
   const [bgImagePath, setBgImagePath] = useState<string | null>(
@@ -95,10 +107,6 @@ function AdminMainPageEditorInner({
   );
   const [overlayOpacity, setOverlayOpacity] = useState(
     initialContent.overlay_opacity,
-  );
-  const [seoTitle, setSeoTitle] = useState(initialContent.seo_title);
-  const [seoDescription, setSeoDescription] = useState(
-    initialContent.seo_description,
   );
   const [showSeo, setShowSeo] = useState(false);
 
@@ -111,19 +119,16 @@ function AdminMainPageEditorInner({
   );
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
+  const [isTranslating, setIsTranslating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setTitle(initialContent.title);
-    setSubtitle(initialContent.subtitle);
-    setCtaLabel(initialContent.cta_label);
+    setTranslations(initialContent.translations);
     setCtaHref(initialContent.cta_href);
     setBgImageUrl(initialContent.bg_image_url);
     setBgImagePath(initialContent.bg_image_path);
     setFocalPoint(initialContent.bg_focal_point);
     setOverlayOpacity(initialContent.overlay_opacity);
-    setSeoTitle(initialContent.seo_title);
-    setSeoDescription(initialContent.seo_description);
   }, [initialContent]);
 
   useEffect(() => {
@@ -132,22 +137,69 @@ function AdminMainPageEditorInner({
     };
   }, [localPreviewUrl]);
 
+  const currentFields = translations[editLocale];
+  const enFields = translations.en;
+
+  const updateField = (key: keyof MainPageLocalizedFields, value: string) => {
+    setTranslations((prev) => ({
+      ...prev,
+      [editLocale]: {
+        ...prev[editLocale],
+        [key]: value,
+      },
+    }));
+  };
+
   const activePreviewUrl = localPreviewUrl || bgImageUrl;
   const ctaRouteLabel =
     ALLOWED_CTA_ROUTES.find((r) => r.href === ctaHref)?.label || ctaHref;
 
   const hasChanges =
     Boolean(preparedImage) ||
-    title !== initialContent.title ||
-    subtitle !== initialContent.subtitle ||
-    ctaLabel !== initialContent.cta_label ||
+    JSON.stringify(translations) !==
+      JSON.stringify(initialContent.translations) ||
     ctaHref !== initialContent.cta_href ||
     bgImageUrl !== initialContent.bg_image_url ||
     bgImagePath !== initialContent.bg_image_path ||
     focalPoint !== initialContent.bg_focal_point ||
-    overlayOpacity !== initialContent.overlay_opacity ||
-    seoTitle !== initialContent.seo_title ||
-    seoDescription !== initialContent.seo_description;
+    overlayOpacity !== initialContent.overlay_opacity;
+
+  const handleAutoTranslateAll = async () => {
+    if (isTranslating) return;
+    if (!currentFields.title.trim() && !currentFields.subtitle.trim()) {
+      showAlert({
+        status: "error",
+        title: "Nothing to Translate",
+        message:
+          "Type at least a Main Header or Sub-Header in the current tab first.",
+      });
+      return;
+    }
+
+    setIsTranslating(true);
+    const res = await translateMainPageFieldsAction({
+      sourceLocale: editLocale,
+      fields: currentFields,
+    });
+    setIsTranslating(false);
+
+    if (res.error || !res.translations) {
+      showAlert({
+        status: "error",
+        title: "Auto-Translate Failed",
+        message: res.error || "Could not translate fields.",
+      });
+      return;
+    }
+
+    setTranslations(res.translations);
+    showAlert({
+      status: "success",
+      title: "Translated to All 4 Languages",
+      message:
+        "EN, UA, PL, and RU tabs have been filled. Review any tab and click Save Changes to publish.",
+    });
+  };
 
   const handleFilePicked = async (file?: File | null) => {
     if (!file) return;
@@ -181,16 +233,12 @@ function AdminMainPageEditorInner({
     if (localPreviewUrl) URL.revokeObjectURL(localPreviewUrl);
     setLocalPreviewUrl(null);
     setPreparedImage(null);
-    setTitle(initialContent.title);
-    setSubtitle(initialContent.subtitle);
-    setCtaLabel(initialContent.cta_label);
+    setTranslations(initialContent.translations);
     setCtaHref(initialContent.cta_href);
     setBgImageUrl(initialContent.bg_image_url);
     setBgImagePath(initialContent.bg_image_path);
     setFocalPoint(initialContent.bg_focal_point);
     setOverlayOpacity(initialContent.overlay_opacity);
-    setSeoTitle(initialContent.seo_title);
-    setSeoDescription(initialContent.seo_description);
   };
 
   const handleResetDefaultBackground = () => {
@@ -244,16 +292,13 @@ function AdminMainPageEditorInner({
       }
 
       const result = await saveMainPageContentAction({
-        title,
-        subtitle,
-        cta_label: ctaLabel,
+        ...translations.en,
         cta_href: ctaHref,
         bg_image_url: nextBgUrl,
         bg_image_path: nextBgPath,
         bg_focal_point: focalPoint,
         overlay_opacity: overlayOpacity,
-        seo_title: seoTitle,
-        seo_description: seoDescription,
+        translations,
       });
 
       if (result?.error) {
@@ -278,7 +323,7 @@ function AdminMainPageEditorInner({
         status: "success",
         title: "Main Page Published",
         message:
-          "Your homepage headline, button, and background artwork are now live.",
+          "Your homepage content (across all languages) and background artwork are now live.",
         onClose: () => router.refresh(),
       });
     } catch (err: any) {
@@ -305,7 +350,7 @@ function AdminMainPageEditorInner({
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-3">
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Live Homepage Preview
+              Live Preview ({PUBLIC_LOCALE_META[editLocale].short})
             </p>
             <button
               type="button"
@@ -317,7 +362,9 @@ function AdminMainPageEditorInner({
               }`}
             >
               {showGuides ? <Eye size={12} /> : <EyeOff size={12} />}
-              {showGuides ? "Color Guides: ON" : "Color Guides: OFF"}
+              {showGuides
+                ? tAdmin.common.colorGuidesOn
+                : tAdmin.common.colorGuidesOff}
             </button>
           </div>
           <a
@@ -326,7 +373,7 @@ function AdminMainPageEditorInner({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
-            Open Live Page <ExternalLink size={12} />
+            {tAdmin.common.openLivePage} <ExternalLink size={12} />
           </a>
         </div>
 
@@ -367,7 +414,9 @@ function AdminMainPageEditorInner({
                 }`}
               >
                 <h3 className="text-2xl sm:text-4xl font-extrabold text-white drop-shadow-xl font-serif tracking-tight">
-                  {title || DEFAULT_MAIN_PAGE_CONTENT.title}
+                  {currentFields.title ||
+                    enFields.title ||
+                    DEFAULT_MAIN_PAGE_CONTENT.title}
                 </h3>
               </div>
             </div>
@@ -393,7 +442,9 @@ function AdminMainPageEditorInner({
                 }`}
               >
                 <p className="text-xs sm:text-base text-white/90 font-medium tracking-widest drop-shadow-md">
-                  {subtitle || DEFAULT_MAIN_PAGE_CONTENT.subtitle}
+                  {currentFields.subtitle ||
+                    enFields.subtitle ||
+                    DEFAULT_MAIN_PAGE_CONTENT.subtitle}
                 </p>
               </div>
             </div>
@@ -419,7 +470,9 @@ function AdminMainPageEditorInner({
                 }`}
               >
                 <span className="inline-block bg-primary text-primary-foreground px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-lg">
-                  {ctaLabel || DEFAULT_MAIN_PAGE_CONTENT.cta_label}
+                  {currentFields.cta_label ||
+                    enFields.cta_label ||
+                    DEFAULT_MAIN_PAGE_CONTENT.cta_label}
                 </span>
               </div>
             </div>
@@ -431,9 +484,50 @@ function AdminMainPageEditorInner({
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
         {/* LEFT: TEXT & BUTTON FIELDS */}
         <div className="space-y-5 p-4 sm:p-5 rounded-2xl border border-border bg-muted/20">
-          <h3 className="text-sm font-bold text-foreground border-b border-border pb-2.5">
-            Hero Text & Button
-          </h3>
+          {/* HEADER + CONTENT LANGUAGE TABS + AUTO-TRANSLATE */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-border pb-3">
+            <div className="flex items-center gap-1 rounded-xl bg-background border border-border p-1">
+              {PUBLIC_LOCALES.map((loc) => {
+                const isFilled = Boolean(translations[loc].title.trim());
+                return (
+                  <button
+                    key={loc}
+                    type="button"
+                    onClick={() => setEditLocale(loc)}
+                    className={`relative px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      editLocale === loc
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <span>{PUBLIC_LOCALE_META[loc].short}</span>
+                    {!isFilled && loc !== "en" && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-amber-400"
+                        title="Not translated yet (falls back to EN)"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              disabled={isTranslating}
+              onClick={handleAutoTranslateAll}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/12 hover:bg-primary/20 border border-primary/25 text-primary text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isTranslating ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Languages size={13} />
+              )}
+              {isTranslating
+                ? "Translating..."
+                : `Auto-Translate from ${PUBLIC_LOCALE_META[editLocale].short}`}
+            </button>
+          </div>
 
           {/* MAIN HEADER INPUT (AMBER) */}
           <div
@@ -447,7 +541,7 @@ function AdminMainPageEditorInner({
               <span
                 className={`px-2.5 py-0.5 rounded-t-lg text-[10px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.title.style.tab}`}
               >
-                {MAIN_ZONES.title.name}
+                {MAIN_ZONES.title.name} ({PUBLIC_LOCALE_META[editLocale].short})
               </span>
             </div>
             <div
@@ -459,18 +553,23 @@ function AdminMainPageEditorInner({
               })}
             >
               <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                value={currentFields.title}
+                onChange={(e) => updateField("title", e.target.value)}
                 maxLength={100}
-                required
-                placeholder="e.g. Liudmyla Romashchenko"
+                required={editLocale === "en"}
+                placeholder={
+                  editLocale === "en"
+                    ? "e.g. Liudmyla Romashchenko"
+                    : enFields.title
+                }
                 className="border-0 shadow-none focus-visible:ring-0 h-9 bg-transparent px-2 flex-1"
               />
               <AiMagicButton
                 fieldKey="main.title"
-                currentValue={title}
-                extraContext={`Sub-header: ${subtitle}`}
-                onSelect={setTitle}
+                targetLocale={editLocale}
+                currentValue={currentFields.title}
+                extraContext={`Sub-header: ${currentFields.subtitle || enFields.subtitle}`}
+                onSelect={(val) => updateField("title", val)}
               />
             </div>
           </div>
@@ -487,7 +586,8 @@ function AdminMainPageEditorInner({
               <span
                 className={`px-2.5 py-0.5 rounded-t-lg text-[10px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.subtitle.style.tab}`}
               >
-                {MAIN_ZONES.subtitle.name}
+                {MAIN_ZONES.subtitle.name} (
+                {PUBLIC_LOCALE_META[editLocale].short})
               </span>
             </div>
             <div
@@ -499,18 +599,23 @@ function AdminMainPageEditorInner({
               })}
             >
               <Input
-                value={subtitle}
-                onChange={(e) => setSubtitle(e.target.value)}
+                value={currentFields.subtitle}
+                onChange={(e) => updateField("subtitle", e.target.value)}
                 maxLength={180}
-                required
-                placeholder="e.g. Painter. Artist. Designer."
+                required={editLocale === "en"}
+                placeholder={
+                  editLocale === "en"
+                    ? "e.g. Painter. Artist. Designer."
+                    : enFields.subtitle
+                }
                 className="border-0 shadow-none focus-visible:ring-0 h-9 bg-transparent px-2 flex-1"
               />
               <AiMagicButton
                 fieldKey="main.subtitle"
-                currentValue={subtitle}
-                extraContext={`Main header: ${title}`}
-                onSelect={setSubtitle}
+                targetLocale={editLocale}
+                currentValue={currentFields.subtitle}
+                extraContext={`Main header: ${currentFields.title || enFields.title}`}
+                onSelect={(val) => updateField("subtitle", val)}
               />
             </div>
           </div>
@@ -527,7 +632,7 @@ function AdminMainPageEditorInner({
               <span
                 className={`px-2.5 py-0.5 rounded-t-lg text-[10px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.cta.style.tab}`}
               >
-                {MAIN_ZONES.cta.name}
+                {MAIN_ZONES.cta.name} ({PUBLIC_LOCALE_META[editLocale].short})
               </span>
             </div>
             <div
@@ -546,18 +651,23 @@ function AdminMainPageEditorInner({
                 </label>
                 <div className="flex items-center gap-1.5">
                   <Input
-                    value={ctaLabel}
-                    onChange={(e) => setCtaLabel(e.target.value)}
+                    value={currentFields.cta_label}
+                    onChange={(e) => updateField("cta_label", e.target.value)}
                     maxLength={40}
-                    required
-                    placeholder="e.g. GET TO KNOW"
+                    required={editLocale === "en"}
+                    placeholder={
+                      editLocale === "en"
+                        ? "e.g. GET TO KNOW"
+                        : enFields.cta_label
+                    }
                     className="bg-muted/30 border-border h-9 rounded-lg flex-1"
                   />
                   <AiMagicButton
                     fieldKey="main.cta_label"
-                    currentValue={ctaLabel}
+                    targetLocale={editLocale}
+                    currentValue={currentFields.cta_label}
                     extraContext={`Opens page: ${ctaRouteLabel}`}
-                    onSelect={setCtaLabel}
+                    onSelect={(val) => updateField("cta_label", val)}
                   />
                 </div>
               </div>
@@ -566,7 +676,7 @@ function AdminMainPageEditorInner({
                 className="space-y-1"
                 {...bindInfo({
                   title: "Button Link",
-                  text: "Which page opens when a visitor clicks the main button.",
+                  text: "Which page opens when a visitor clicks the main button (shared across all languages).",
                   tone: "info",
                 })}
               >
@@ -600,7 +710,8 @@ function AdminMainPageEditorInner({
               className="flex items-center justify-between w-full text-xs font-bold text-muted-foreground hover:text-foreground transition-colors cursor-pointer py-1"
             >
               <span className="inline-flex items-center gap-1.5">
-                <Search size={13} /> Google Search (SEO) — Optional
+                <Search size={13} /> Google Search (SEO) —{" "}
+                {PUBLIC_LOCALE_META[editLocale].short} (Optional)
               </span>
               <ChevronDown
                 size={14}
@@ -623,17 +734,18 @@ function AdminMainPageEditorInner({
                   </label>
                   <div className="flex items-center gap-1.5">
                     <Input
-                      value={seoTitle}
-                      onChange={(e) => setSeoTitle(e.target.value)}
+                      value={currentFields.seo_title}
+                      onChange={(e) => updateField("seo_title", e.target.value)}
                       maxLength={70}
-                      placeholder={`${title} — Luromart Studio`}
+                      placeholder={`${currentFields.title || enFields.title} — Luromart Studio`}
                       className="bg-background border-input h-9 rounded-xl text-sm flex-1"
                     />
                     <AiMagicButton
                       fieldKey="main.seo_title"
-                      currentValue={seoTitle}
-                      extraContext={`Main header: ${title}, Sub-header: ${subtitle}`}
-                      onSelect={setSeoTitle}
+                      targetLocale={editLocale}
+                      currentValue={currentFields.seo_title}
+                      extraContext={`Main header: ${currentFields.title || enFields.title}, Sub-header: ${currentFields.subtitle || enFields.subtitle}`}
+                      onSelect={(val) => updateField("seo_title", val)}
                     />
                   </div>
                 </div>
@@ -650,17 +762,20 @@ function AdminMainPageEditorInner({
                   </label>
                   <div className="flex items-start gap-1.5">
                     <Textarea
-                      value={seoDescription}
-                      onChange={(e) => setSeoDescription(e.target.value)}
+                      value={currentFields.seo_description}
+                      onChange={(e) =>
+                        updateField("seo_description", e.target.value)
+                      }
                       maxLength={170}
                       placeholder="Original paintings, custom portraits, and art classes in Halifax, Nova Scotia."
                       className="bg-background border-input rounded-xl text-sm min-h-[76px] flex-1"
                     />
                     <AiMagicButton
                       fieldKey="main.seo_description"
-                      currentValue={seoDescription}
-                      extraContext={`Main header: ${title}, Sub-header: ${subtitle}`}
-                      onSelect={setSeoDescription}
+                      targetLocale={editLocale}
+                      currentValue={currentFields.seo_description}
+                      extraContext={`Main header: ${currentFields.title || enFields.title}, Sub-header: ${currentFields.subtitle || enFields.subtitle}`}
+                      onSelect={(val) => updateField("seo_description", val)}
                     />
                   </div>
                 </div>
@@ -732,7 +847,6 @@ function AdminMainPageEditorInner({
             </button>
           </div>
 
-          {/* RESOLUTION & QUALITY FEEDBACK BADGE */}
           {preparedImage && (
             <div className="p-3 rounded-xl border text-xs flex items-start gap-2.5 bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
               <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
@@ -826,7 +940,8 @@ function AdminMainPageEditorInner({
           onClick={handleDiscardChanges}
           className="w-full sm:w-auto h-11 px-5 rounded-xl border-border hover:bg-muted text-foreground cursor-pointer"
         >
-          <RotateCcw size={15} className="mr-2" /> Discard Changes
+          <RotateCcw size={15} className="mr-2" />{" "}
+          {tAdmin.common.discardChanges}
         </Button>
         <Button
           type="submit"
@@ -838,7 +953,7 @@ function AdminMainPageEditorInner({
           ) : (
             <Save size={16} className="mr-2" />
           )}
-          {isSaving ? "Publishing..." : "Save Changes"}
+          {isSaving ? tAdmin.common.publishing : tAdmin.common.saveChanges}
         </Button>
       </div>
     </form>
