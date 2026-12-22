@@ -1,3 +1,5 @@
+import { PUBLIC_LOCALE_META, type PublicLocale } from "@/i18n/config";
+
 export type AiFieldKey =
   | "main.title"
   | "main.subtitle"
@@ -23,7 +25,7 @@ interface FieldPromptConfig {
 }
 
 const STUDIO_CONTEXT =
-  "Brand: Luromart Studio by Liudmyla Romashchenko, a Ukrainian fine-art painter, illustrator, and art teacher based in Halifax, Nova Scotia, Canada. Tone: warm, refined, authentic gallery-grade English—never robotic, cheesy, or salesy.";
+  "Brand: Luromart Studio by Liudmyla Romashchenko, a Ukrainian fine-art painter, illustrator, and art teacher based in Halifax, Nova Scotia, Canada. Tone: warm, refined, authentic gallery-grade copy—never robotic, cheesy, or salesy.";
 
 export const AI_FIELD_PROMPTS: Record<AiFieldKey, FieldPromptConfig> = {
   "main.title": {
@@ -37,14 +39,14 @@ export const AI_FIELD_PROMPTS: Record<AiFieldKey, FieldPromptConfig> = {
     label: "Sub-Header",
     role: "Short tagline directly under the homepage headline.",
     constraints:
-      "3 to 10 words max. Crisp, poetic or rhythmic (e.g., 'Painter. Artist. Designer.' or 'Original Paintings & Art Studio in Halifax'). No quotes or emojis.",
+      "3 to 10 words max. Crisp, poetic or rhythmic (e.g., 'Painter. Artist. Designer.'). No quotes or emojis.",
     count: 5,
   },
   "main.cta_label": {
     label: "Button Text",
     role: "Primary homepage call-to-action button.",
     constraints:
-      "2 to 4 words max, uppercase-friendly, inviting and clear (e.g., 'EXPLORE MY WORK', 'GET TO KNOW'). No punctuation.",
+      "2 to 4 words max, uppercase-friendly, inviting and clear. No punctuation.",
     count: 5,
   },
   "main.seo_title": {
@@ -115,10 +117,13 @@ export const AI_FIELD_PROMPTS: Record<AiFieldKey, FieldPromptConfig> = {
 export function buildTextPrompt(params: {
   fieldKey: AiFieldKey;
   mode: AiMode;
+  targetLocale?: PublicLocale;
   currentText?: string;
   extraContext?: string;
 }): { prompt: string; count: number } {
   const cfg = AI_FIELD_PROMPTS[params.fieldKey];
+  const targetLocale = params.targetLocale || "en";
+  const targetLangName = PUBLIC_LOCALE_META[targetLocale].label;
   const draft = (params.currentText || "").trim();
   const contextLine = params.extraContext?.trim()
     ? `Page context: ${params.extraContext.trim()}`
@@ -126,16 +131,17 @@ export function buildTextPrompt(params: {
 
   const taskInstruction =
     params.mode === "polish" && draft
-      ? `The artist wrote this rough draft (it may be in English, Ukrainian, or Russian): "${draft}". Polish, refine, or translate it into ${cfg.count} natural, gallery-grade English variations while keeping her original meaning and voice.`
-      : `Generate ${cfg.count} fresh, distinct English options for this field.${draft ? ` Current text for reference (offer fresh alternatives): "${draft}".` : ""}`;
+      ? `The artist wrote this rough draft (it may be in English, Ukrainian, Russian, or Polish): "${draft}". Polish, refine, or translate it into ${cfg.count} natural, gallery-grade ${targetLangName} variations while keeping her original meaning and voice.`
+      : `Generate ${cfg.count} fresh, distinct ${targetLangName} options for this field.${draft ? ` Current text for reference (offer fresh alternatives in ${targetLangName}): "${draft}".` : ""}`;
 
   const prompt = [
     STUDIO_CONTEXT,
+    `Target Output Language: ${targetLangName} (STRICTLY output only in ${targetLangName}).`,
     `Field: ${cfg.label} — ${cfg.role}`,
     `Rules: ${cfg.constraints}`,
     contextLine,
     taskInstruction,
-    `Return ONLY a JSON array of ${cfg.count} plain strings. No markdown, no numbering, no explanations.`,
+    `Return ONLY a JSON array of ${cfg.count} plain strings in ${targetLangName}. No markdown, no numbering, no explanations.`,
   ]
     .filter(Boolean)
     .join("\n");
