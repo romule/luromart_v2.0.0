@@ -121,7 +121,7 @@ export const ADMIN_DICTIONARY: Record<
       openLivePage: string;
       colorGuidesOn: string;
       colorGuidesOff: string;
-      magicHelper: string;
+      // magicHelper: string;
     };
     mainEditor: {
       livePreview: string;
@@ -224,7 +224,7 @@ export const ADMIN_DICTIONARY: Record<
       openLivePage: "Open Live Page",
       colorGuidesOn: "Color Guides: ON",
       colorGuidesOff: "Color Guides: OFF",
-      magicHelper: "AI Helper",
+      // magicHelper: "AI Helper",
     },
     mainEditor: {
       livePreview: "Live Preview",
@@ -338,7 +338,7 @@ export const ADMIN_DICTIONARY: Record<
       openLivePage: "Відкрити сторінку",
       colorGuidesOn: "Кольорові підказки: УВІМК",
       colorGuidesOff: "Кольорові підказки: ВИМК",
-      magicHelper: "AI помічник",
+      // magicHelper: "AI помічник",
     },
     mainEditor: {
       livePreview: "Попередній перегляд",
