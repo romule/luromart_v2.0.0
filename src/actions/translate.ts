@@ -50,10 +50,12 @@ async function translateBatch(
 }
 
 /**
- * Translates any key-value map of strings from `sourceLocale` into all 4 public locales.
+ * Translates any string-valued object/interface from `sourceLocale` into all 4 public locales.
  * Empty string fields stay empty.
  */
-export async function translateFieldsAction<T extends Record<string, string>>(
+export async function translateFieldsAction<
+  T extends { [K in keyof T]: string },
+>(
   sourceLocale: PublicLocale,
   fields: T,
 ): Promise<{
