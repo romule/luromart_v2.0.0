@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import AdminTabs from "@/components/AdminTabs";
 import { isAdminEmail } from "@/lib/auth";
 import { ADMIN_NOTIF_STATUSES, type AdminNotifItem } from "@/lib/notifications";
-import { normalizeMainPageContent } from "@/lib/site-content";
+import { normalizeAboutPageContent, normalizeMainPageContent } from "@/lib/site-content";
 
 export default async function AdminDashboard({
   searchParams,
@@ -28,7 +28,7 @@ export default async function AdminDashboard({
   const resolvedSearchParams = await searchParams;
   const nowMs = Date.now();
 
-  const [lessonsRes, groupClassesRes, studentsRes, mainPageRes] =
+  const [lessonsRes, groupClassesRes, studentsRes, mainPageRes, aboutPageRes] =
     await Promise.all([
       supabase
         .from("lessons")
@@ -52,12 +52,18 @@ export default async function AdminDashboard({
         .select("content")
         .eq("slug", "main")
         .maybeSingle(),
+      supabase
+        .from("site_pages")
+        .select("content")
+        .eq("slug", "about")
+        .maybeSingle(),
     ]);
 
   const allLessons = lessonsRes.data || [];
   const allGroupClasses = groupClassesRes.data || [];
   const studentDirectory = studentsRes.data || [];
   const mainPageContent = normalizeMainPageContent(mainPageRes.data?.content);
+  const aboutPageContent = normalizeAboutPageContent(aboutPageRes.data?.content);
 
   const isStudentActive = (studentRel: any) => {
     const s = Array.isArray(studentRel) ? studentRel[0] : studentRel;
@@ -174,6 +180,7 @@ export default async function AdminDashboard({
         homeworkItems={homeworkItems}
         adminNotifications={adminNotifications}
         mainPageContent={mainPageContent}
+        aboutPageContent={aboutPageContent}
         initialNav={resolvedSearchParams}
       />
     </div>

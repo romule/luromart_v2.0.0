@@ -39,8 +39,11 @@ import AdminGroupClassForm from "@/components/AdminGroupClassForm";
 import AdminStudentsDirectory from "@/components/AdminStudentsDirectory";
 import AdminHomeworkDirectory from "@/components/AdminHomeworkDirectory";
 import AdminMainPageEditor from "@/components/AdminMainPageEditor";
+import AdminAboutPageEditor from "@/components/AdminAboutPageEditor";
 import {
+  DEFAULT_ABOUT_PAGE_CONTENT,
   DEFAULT_MAIN_PAGE_CONTENT,
+  type AboutPageContent,
   type MainPageContent,
 } from "@/lib/site-content";
 import {
@@ -534,6 +537,7 @@ export default function AdminTabs({
   homeworkItems = [],
   adminNotifications = [],
   mainPageContent = DEFAULT_MAIN_PAGE_CONTENT,
+  aboutPageContent = DEFAULT_ABOUT_PAGE_CONTENT,
   initialNav,
 }: {
   individualBuckets: {
@@ -552,6 +556,7 @@ export default function AdminTabs({
   homeworkItems?: any[];
   adminNotifications?: AdminNotifItem[];
   mainPageContent?: MainPageContent;
+  aboutPageContent?: AboutPageContent;
   initialNav?: {
     pillar?: string;
     section?: string;
@@ -819,6 +824,23 @@ export default function AdminTabs({
       }
 
       const activePageMeta = WEBSITE_PAGES.find((p) => p.id === websitePage)!;
+
+      if (websitePage === "main") {
+        return (
+          <div className="flex flex-col flex-1 min-h-0 animate-in fade-in duration-200">
+            <AdminMainPageEditor initialContent={mainPageContent} />
+          </div>
+        );
+      }
+
+      if (websitePage === "about") {
+        return (
+          <div className="flex flex-col flex-1 min-h-0 animate-in fade-in duration-200">
+            <AdminAboutPageEditor initialContent={aboutPageContent} />
+          </div>
+        );
+      }
+
       return (
         <div className="flex flex-col flex-1 min-h-0 gap-5 animate-in fade-in duration-200">
           <div className="shrink-0 flex items-center justify-between pb-4 border-b border-border gap-3">
@@ -836,26 +858,19 @@ export default function AdminTabs({
                 </p>
               </div>
             </div>
-            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-              {tAdmin.websitePages.cmsReady}
-            </span>
           </div>
 
-          {websitePage === "main" ? (
-            <AdminMainPageEditor initialContent={mainPageContent} />
-          ) : (
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 rounded-2xl border border-dashed border-border bg-muted/25">
-              <div className="w-12 h-12 rounded-xl bg-background border border-border flex items-center justify-center text-primary mb-3 shadow-xs">
-                {activePageMeta.icon}
-              </div>
-              <h3 className="font-bold text-base text-foreground">
-                {activePageMeta.label} Editor
-              </h3>
-              <p className="text-sm text-muted-foreground mt-1.5 max-w-md">
-                {activePageMeta.description}
-              </p>
+          <div className="flex-1 flex flex-col items-center justify-center text-center p-8 rounded-2xl border border-dashed border-border bg-muted/25">
+            <div className="w-12 h-12 rounded-xl bg-background border border-border flex items-center justify-center text-primary mb-3 shadow-xs">
+              {activePageMeta.icon}
             </div>
-          )}
+            <h3 className="font-bold text-base text-foreground">
+              {activePageMeta.label} Editor
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1.5 max-w-md">
+              {activePageMeta.description}
+            </p>
+          </div>
         </div>
       );
     }
@@ -866,9 +881,7 @@ export default function AdminTabs({
           <div className="w-16 h-16 rounded-2xl bg-muted/70 border border-border flex items-center justify-center mb-4">
             <ShoppingBag size={28} className="text-muted-foreground/70" />
           </div>
-          <h2 className="text-xl font-bold text-foreground">
-            {tAdmin.store.title}
-          </h2>
+          <h2 className="text-xl font-bold text-foreground">{tAdmin.store.title}</h2>
           <p className="text-sm text-muted-foreground mt-2 max-w-sm">
             {tAdmin.store.description}
           </p>
@@ -1257,391 +1270,100 @@ export default function AdminTabs({
       <div className="flex-1 min-h-0 flex flex-col w-full rounded-3xl border border-border bg-muted dark:bg-neutral-900 p-3 sm:p-4 shadow-sm relative z-0">
         {/* MOBILE SUB-NAVIGATION (< lg) */}
         <div className="shrink-0 flex flex-col gap-2 mb-3 lg:hidden">
-          {pillar === "website" && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {WEBSITE_PAGES.map((page) => (
-                <button
-                  key={page.id}
-                  type="button"
-                  onClick={() => setWebsitePage(page.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                    websitePage === page.id
-                      ? "bg-primary/15 text-primary border-primary/30"
-                      : "bg-card text-muted-foreground border-border"
-                  }`}
-                >
-                  {page.icon} {tAdmin.websitePages[page.id]}
-                </button>
-              ))}
-            </div>
-          )}
 
-          {pillar === "school" && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {pillar === "website" && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {WEBSITE_PAGES.map((page) => (
               <button
+                key={page.id}
                 type="button"
-                onClick={() => handleSelectSchoolSection("lessons")}
+                onClick={() => setWebsitePage(page.id)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                  schoolSection === "lessons"
+                  websitePage === page.id
                     ? "bg-primary/15 text-primary border-primary/30"
                     : "bg-card text-muted-foreground border-border"
                 }`}
               >
-                <BookOpenCheck size={14} /> {tAdmin.school.lessons}
-                <AlertBadge count={alerts.lessonsTotal} />
+                {page.icon} {tAdmin.websitePages[page.id]}
               </button>
-              <button
-                type="button"
-                onClick={() => handleSelectSchoolSection("homework")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                  schoolSection === "homework"
-                    ? "bg-primary/15 text-primary border-primary/30"
-                    : "bg-card text-muted-foreground border-border"
-                }`}
-              >
-                <BookOpen size={14} /> {tAdmin.school.homework}
-                <AlertBadge count={alerts.homeworkTotal} />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectSchoolSection("directory")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                  schoolSection === "directory"
-                    ? "bg-primary/15 text-primary border-primary/30"
-                    : "bg-card text-muted-foreground border-border"
-                }`}
-              >
-                <FolderOpen size={14} /> {tAdmin.school.directory}
-                <AlertBadge count={alerts.directoryTotal} />
-              </button>
-            </div>
-          )}
-
-          {pillar === "school" && schoolSection === "lessons" && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              <button
-                type="button"
-                onClick={() => handleSelectCategory("individual")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                  lessonCategory === "individual"
-                    ? "bg-primary/15 text-primary border-primary/30"
-                    : "bg-card text-muted-foreground border-border"
-                }`}
-              >
-                {tAdmin.school.individual} ({activeIndividualCount})
-                <AlertBadge count={alerts.individualTotal} />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectCategory("group")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
-                  lessonCategory === "group"
-                    ? "bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30"
-                    : "bg-card text-muted-foreground border-border"
-                }`}
-              >
-                {tAdmin.school.group} ({activeGroupCount})
-                <AlertBadge count={alerts.groupTotal} />
-              </button>
-            </div>
-          )}
-
-          {pillar === "school" &&
-            schoolSection === "lessons" &&
-            lessonCategory && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                {statusItems.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() =>
-                      setLessonStatus((prev) => (prev === st.id ? null : st.id))
-                    }
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer border transition-colors ${
-                      lessonStatus === st.id
-                        ? "bg-primary/15 text-primary border-primary/30"
-                        : "bg-card text-muted-foreground border-border"
-                    }`}
-                  >
-                    {st.label}
-                    {st.alertCount > 0 ? (
-                      <AlertBadge count={st.alertCount} />
-                    ) : (
-                      <span className="px-1.5 py-0.5 rounded bg-muted text-[10px]">
-                        {st.count}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-        </div>
-
-        {/* DESKTOP SUB-NAVIGATION COLUMNS + RIGHT WORKSPACE */}
-        <div className="flex-1 min-h-0 flex items-stretch gap-3 min-h-[520px] lg:min-h-0">
-          {/* COLUMN 2A: WEBSITE PAGES SUB-GROUP */}
-          <div
-            className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
-              pillar === "website"
-                ? "w-52 opacity-100"
-                : "w-0 opacity-0 pointer-events-none -ml-3"
-            }`}
-          >
-            <div className="w-52 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
-              <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                {tAdmin.websitePages.sectionTitle}
-              </p>
-              {WEBSITE_PAGES.map((page) => (
-                <button
-                  key={page.id}
-                  type="button"
-                  onClick={() => setWebsitePage(page.id)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
-                    websitePage === page.id
-                      ? "bg-primary/12 text-primary font-bold shadow-xs"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    {page.icon}
-                    <span className="truncate">
-                      {tAdmin.websitePages[page.id]}
-                    </span>
-                  </span>
-                  <ChevronRight size={14} className="opacity-45 shrink-0" />
-                </button>
-              ))}
-            </div>
+            ))}
           </div>
+        )}
 
-          {/* COLUMN 2B: SCHOOL SECTIONS (Lessons / Homework / Student Directory) */}
-          <div
-            className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
-              pillar === "school"
-                ? isSchoolSectionCollapsed
-                  ? "w-[60px] opacity-100"
-                  : "w-56 opacity-100"
-                : "w-0 opacity-0 pointer-events-none -ml-3"
-            }`}
-          >
-            <div
-              className={`h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-x-hidden overflow-y-auto transition-all duration-300 ${
-                isSchoolSectionCollapsed ? "w-[60px]" : "w-56"
+        {pillar === "school" && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => handleSelectSchoolSection("lessons")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                schoolSection === "lessons"
+                  ? "bg-primary/15 text-primary border-primary/30"
+                  : "bg-card text-muted-foreground border-border"
               }`}
             >
-              {isSchoolSectionCollapsed ? (
-                <button
-                  type="button"
-                  onClick={() => handleSelectCategory(null)}
-                  title="Expand School Menu"
-                  className="flex items-center justify-center h-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer mb-1 shrink-0"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-              ) : (
-                <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                  {tAdmin.school.sectionTitle}
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={() => handleSelectSchoolSection("lessons")}
-                title={
-                  alerts.lessonsTotal > 0
-                    ? `Lessons (${alerts.lessonsTotal} new)`
-                    : "Lessons"
-                }
-                className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
-                  isSchoolSectionCollapsed
-                    ? "justify-center px-0"
-                    : "justify-between px-3.5"
-                } ${
-                  schoolSection === "lessons"
-                    ? "bg-primary/12 text-primary font-bold shadow-xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span className="relative">
-                    <BookOpenCheck size={18} className="shrink-0" />
-                    {isSchoolSectionCollapsed && (
-                      <RailDot count={alerts.lessonsTotal} />
-                    )}
-                  </span>
-                  {!isSchoolSectionCollapsed && (
-                    <span className="text-sm truncate">
-                      {tAdmin.school.lessons}
-                    </span>
-                  )}
-                </span>
-                {!isSchoolSectionCollapsed && (
-                  <span className="flex items-center gap-1.5 shrink-0">
-                    <AlertBadge count={alerts.lessonsTotal} />
-                    <ChevronRight
-                      size={14}
-                      className={`shrink-0 transition-transform ${
-                        schoolSection === "lessons"
-                          ? "translate-x-0.5 text-primary"
-                          : "opacity-50"
-                      }`}
-                    />
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectSchoolSection("homework")}
-                title={
-                  alerts.homeworkTotal > 0
-                    ? `Homework (${alerts.homeworkTotal} new)`
-                    : "Homework"
-                }
-                className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
-                  isSchoolSectionCollapsed
-                    ? "justify-center px-0"
-                    : "justify-between px-3.5"
-                } ${
-                  schoolSection === "homework"
-                    ? "bg-primary/12 text-primary font-bold shadow-xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span className="relative">
-                    <BookOpen size={18} className="shrink-0" />
-                    {isSchoolSectionCollapsed && (
-                      <RailDot count={alerts.homeworkTotal} />
-                    )}
-                  </span>
-                  {!isSchoolSectionCollapsed && (
-                    <span className="text-sm truncate">
-                      {tAdmin.school.homework}
-                    </span>
-                  )}
-                </span>
-                {!isSchoolSectionCollapsed && (
-                  <AlertBadge count={alerts.homeworkTotal} />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectSchoolSection("directory")}
-                title={
-                  alerts.directoryTotal > 0
-                    ? `Student Directory (${alerts.directoryTotal} new)`
-                    : "Student Directory"
-                }
-                className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
-                  isSchoolSectionCollapsed
-                    ? "justify-center px-0"
-                    : "justify-between px-3.5"
-                } ${
-                  schoolSection === "directory"
-                    ? "bg-primary/12 text-primary font-bold shadow-xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-                }`}
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span className="relative">
-                    <FolderOpen size={18} className="shrink-0" />
-                    {isSchoolSectionCollapsed && (
-                      <RailDot count={alerts.directoryTotal} />
-                    )}
-                  </span>
-                  {!isSchoolSectionCollapsed && (
-                    <span className="text-sm truncate">
-                      {tAdmin.school.directory}
-                    </span>
-                  )}
-                </span>
-                {!isSchoolSectionCollapsed && (
-                  <AlertBadge count={alerts.directoryTotal} />
-                )}
-              </button>
-            </div>
+              <BookOpenCheck size={14} /> {tAdmin.school.lessons}
+              <AlertBadge count={alerts.lessonsTotal} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectSchoolSection("homework")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                schoolSection === "homework"
+                  ? "bg-primary/15 text-primary border-primary/30"
+                  : "bg-card text-muted-foreground border-border"
+              }`}
+            >
+              <BookOpen size={14} /> {tAdmin.school.homework}
+              <AlertBadge count={alerts.homeworkTotal} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectSchoolSection("directory")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                schoolSection === "directory"
+                  ? "bg-primary/15 text-primary border-primary/30"
+                  : "bg-card text-muted-foreground border-border"
+              }`}
+            >
+              <FolderOpen size={14} /> {tAdmin.school.directory}
+              <AlertBadge count={alerts.directoryTotal} />
+            </button>
           </div>
+        )}
 
-          {/* COLUMN 3: LESSONS CATEGORY (Individual / Group) */}
-          <div
-            className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
-              pillar === "school" && schoolSection === "lessons"
-                ? "w-48 opacity-100"
-                : "w-0 opacity-0 pointer-events-none -ml-3"
-            }`}
-          >
-            <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
-              <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                {tAdmin.school.lessonType}
-              </p>
-              <button
-                type="button"
-                onClick={() => handleSelectCategory("individual")}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
-                  lessonCategory === "individual"
-                    ? "bg-primary/12 text-primary font-bold shadow-xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-                }`}
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <User size={15} className="shrink-0" />
-                  <span className="truncate">{tAdmin.school.individual}</span>
-                </span>
-                <span className="flex items-center gap-1 shrink-0">
-                  {alerts.individualTotal > 0 ? (
-                    <AlertBadge count={alerts.individualTotal} />
-                  ) : (
-                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
-                      {activeIndividualCount}
-                    </span>
-                  )}
-                  <ChevronRight size={13} className="opacity-50" />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectCategory("group")}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
-                  lessonCategory === "group"
-                    ? "bg-violet-500/15 text-violet-700 dark:text-violet-300 font-bold shadow-xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
-                }`}
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <Users size={15} className="shrink-0" />
-                  <span className="truncate">{tAdmin.school.group}</span>
-                </span>
-                <span className="flex items-center gap-1 shrink-0">
-                  {alerts.groupTotal > 0 ? (
-                    <AlertBadge count={alerts.groupTotal} />
-                  ) : (
-                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
-                      {activeGroupCount}
-                    </span>
-                  )}
-                  <ChevronRight size={13} className="opacity-50" />
-                </span>
-              </button>
-            </div>
+        {pillar === "school" && schoolSection === "lessons" && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => handleSelectCategory("individual")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                lessonCategory === "individual"
+                  ? "bg-primary/15 text-primary border-primary/30"
+                  : "bg-card text-muted-foreground border-border"
+              }`}
+            >
+              {tAdmin.school.individual} ({activeIndividualCount})
+              <AlertBadge count={alerts.individualTotal} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectCategory("group")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer border transition-colors ${
+                lessonCategory === "group"
+                  ? "bg-violet-500/15 text-violet-600 dark:text-violet-300 border-violet-500/30"
+                  : "bg-card text-muted-foreground border-border"
+              }`}
+            >
+              {tAdmin.school.group} ({activeGroupCount})
+              <AlertBadge count={alerts.groupTotal} />
+            </button>
           </div>
+        )}
 
-          {/* COLUMN 4: LESSON STATUS (Pending / Scheduled / Past / Canceled) */}
-          <div
-            className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
-              pillar === "school" &&
-              schoolSection === "lessons" &&
-              lessonCategory !== null
-                ? "w-48 opacity-100"
-                : "w-0 opacity-0 pointer-events-none -ml-3"
-            }`}
-          >
-            <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
-              <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
-                {tAdmin.school.status}
-              </p>
+        {pillar === "school" &&
+          schoolSection === "lessons" &&
+          lessonCategory && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {statusItems.map((st) => (
                 <button
                   key={st.id}
@@ -1649,26 +1371,311 @@ export default function AdminTabs({
                   onClick={() =>
                     setLessonStatus((prev) => (prev === st.id ? null : st.id))
                   }
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer border transition-colors ${
                     lessonStatus === st.id
-                      ? "bg-primary/12 text-primary font-bold shadow-xs"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                      ? "bg-primary/15 text-primary border-primary/30"
+                      : "bg-card text-muted-foreground border-border"
                   }`}
                 >
-                  <span className="flex items-center gap-2">
-                    {st.icon}
-                    <span>{st.label}</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 shrink-0">
+                  {st.label}
+                  {st.alertCount > 0 ? (
                     <AlertBadge count={st.alertCount} />
-                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
+                  ) : (
+                    <span className="px-1.5 py-0.5 rounded bg-muted text-[10px]">
                       {st.count}
                     </span>
-                  </span>
+                  )}
                 </button>
               ))}
             </div>
+          )}
+      </div>
+
+        {/* DESKTOP SUB-NAVIGATION COLUMNS + RIGHT WORKSPACE */}
+        <div className="flex-1 min-h-0 flex items-stretch gap-3 min-h-[520px] lg:min-h-0">
+
+        {/* COLUMN 2A: WEBSITE PAGES SUB-GROUP */}
+        <div
+          className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+            pillar === "website"
+              ? "w-52 opacity-100"
+              : "w-0 opacity-0 pointer-events-none -ml-3"
+          }`}
+        >
+          <div className="w-52 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
+            <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+              {tAdmin.websitePages.sectionTitle}
+            </p>
+            {WEBSITE_PAGES.map((page) => (
+              <button
+                key={page.id}
+                type="button"
+                onClick={() => setWebsitePage(page.id)}
+                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
+                  websitePage === page.id
+                    ? "bg-primary/12 text-primary font-bold shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  {page.icon}
+                  <span className="truncate">{tAdmin.websitePages[page.id]}</span>
+                </span>
+                <ChevronRight size={14} className="opacity-45 shrink-0" />
+              </button>
+            ))}
           </div>
+        </div>
+
+        {/* COLUMN 2B: SCHOOL SECTIONS (Lessons / Homework / Student Directory) */}
+        <div
+          className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+            pillar === "school"
+              ? isSchoolSectionCollapsed
+                ? "w-[60px] opacity-100"
+                : "w-56 opacity-100"
+              : "w-0 opacity-0 pointer-events-none -ml-3"
+          }`}
+        >
+          <div
+            className={`h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-x-hidden overflow-y-auto transition-all duration-300 ${
+              isSchoolSectionCollapsed ? "w-[60px]" : "w-56"
+            }`}
+          >
+            {isSchoolSectionCollapsed ? (
+              <button
+                type="button"
+                onClick={() => handleSelectCategory(null)}
+                title="Expand School Menu"
+                className="flex items-center justify-center h-9 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer mb-1 shrink-0"
+              >
+                <ChevronLeft size={16} />
+              </button>
+            ) : (
+              <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+                {tAdmin.school.sectionTitle}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handleSelectSchoolSection("lessons")}
+              title={
+                alerts.lessonsTotal > 0
+                  ? `Lessons (${alerts.lessonsTotal} new)`
+                  : "Lessons"
+              }
+              className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
+                isSchoolSectionCollapsed
+                  ? "justify-center px-0"
+                  : "justify-between px-3.5"
+              } ${
+                schoolSection === "lessons"
+                  ? "bg-primary/12 text-primary font-bold shadow-xs"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span className="relative">
+                  <BookOpenCheck size={18} className="shrink-0" />
+                  {isSchoolSectionCollapsed && (
+                    <RailDot count={alerts.lessonsTotal} />
+                  )}
+                </span>
+                {!isSchoolSectionCollapsed && (
+                  <span className="text-sm truncate">{tAdmin.school.lessons}</span>
+                )}
+              </span>
+              {!isSchoolSectionCollapsed && (
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <AlertBadge count={alerts.lessonsTotal} />
+                  <ChevronRight
+                    size={14}
+                    className={`shrink-0 transition-transform ${
+                      schoolSection === "lessons"
+                        ? "translate-x-0.5 text-primary"
+                        : "opacity-50"
+                    }`}
+                  />
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectSchoolSection("homework")}
+              title={
+                alerts.homeworkTotal > 0
+                  ? `Homework (${alerts.homeworkTotal} new)`
+                  : "Homework"
+              }
+              className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
+                isSchoolSectionCollapsed
+                  ? "justify-center px-0"
+                  : "justify-between px-3.5"
+              } ${
+                schoolSection === "homework"
+                  ? "bg-primary/12 text-primary font-bold shadow-xs"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span className="relative">
+                  <BookOpen size={18} className="shrink-0" />
+                  {isSchoolSectionCollapsed && (
+                    <RailDot count={alerts.homeworkTotal} />
+                  )}
+                </span>
+                {!isSchoolSectionCollapsed && (
+                  <span className="text-sm truncate">{tAdmin.school.homework}</span>
+                )}
+              </span>
+              {!isSchoolSectionCollapsed && (
+                <AlertBadge count={alerts.homeworkTotal} />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectSchoolSection("directory")}
+              title={
+                alerts.directoryTotal > 0
+                  ? `Student Directory (${alerts.directoryTotal} new)`
+                  : "Student Directory"
+              }
+              className={`relative flex items-center rounded-xl transition-all duration-200 cursor-pointer h-11 shrink-0 ${
+                isSchoolSectionCollapsed
+                  ? "justify-center px-0"
+                  : "justify-between px-3.5"
+              } ${
+                schoolSection === "directory"
+                  ? "bg-primary/12 text-primary font-bold shadow-xs"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span className="relative">
+                  <FolderOpen size={18} className="shrink-0" />
+                  {isSchoolSectionCollapsed && (
+                    <RailDot count={alerts.directoryTotal} />
+                  )}
+                </span>
+                {!isSchoolSectionCollapsed && (
+                  <span className="text-sm truncate">{tAdmin.school.directory}</span>
+                )}
+              </span>
+              {!isSchoolSectionCollapsed && (
+                <AlertBadge count={alerts.directoryTotal} />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* COLUMN 3: LESSONS CATEGORY (Individual / Group) */}
+        <div
+          className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+            pillar === "school" && schoolSection === "lessons"
+              ? "w-48 opacity-100"
+              : "w-0 opacity-0 pointer-events-none -ml-3"
+          }`}
+        >
+          <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
+            <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+              {tAdmin.school.lessonType}
+            </p>
+            <button
+              type="button"
+              onClick={() => handleSelectCategory("individual")}
+              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
+                lessonCategory === "individual"
+                  ? "bg-primary/12 text-primary font-bold shadow-xs"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+              }`}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <User size={15} className="shrink-0" />
+                <span className="truncate">{tAdmin.school.individual}</span>
+              </span>
+              <span className="flex items-center gap-1 shrink-0">
+                {alerts.individualTotal > 0 ? (
+                  <AlertBadge count={alerts.individualTotal} />
+                ) : (
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
+                    {activeIndividualCount}
+                  </span>
+                )}
+                <ChevronRight size={13} className="opacity-50" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectCategory("group")}
+              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
+                lessonCategory === "group"
+                  ? "bg-violet-500/15 text-violet-700 dark:text-violet-300 font-bold shadow-xs"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+              }`}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Users size={15} className="shrink-0" />
+                <span className="truncate">{tAdmin.school.group}</span>
+              </span>
+              <span className="flex items-center gap-1 shrink-0">
+                {alerts.groupTotal > 0 ? (
+                  <AlertBadge count={alerts.groupTotal} />
+                ) : (
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
+                    {activeGroupCount}
+                  </span>
+                )}
+                <ChevronRight size={13} className="opacity-50" />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* COLUMN 4: LESSON STATUS (Pending / Scheduled / Past / Canceled) */}
+        <div
+          className={`hidden lg:flex flex-col shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+            pillar === "school" &&
+            schoolSection === "lessons" &&
+            lessonCategory !== null
+              ? "w-48 opacity-100"
+              : "w-0 opacity-0 pointer-events-none -ml-3"
+          }`}
+        >
+          <div className="w-48 h-full rounded-2xl bg-card border border-border p-2 flex flex-col gap-1.5 overflow-y-auto">
+            <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground shrink-0">
+              {tAdmin.school.status}
+            </p>
+            {statusItems.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() =>
+                  setLessonStatus((prev) => (prev === st.id ? null : st.id))
+                }
+                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-all cursor-pointer shrink-0 ${
+                  lessonStatus === st.id
+                    ? "bg-primary/12 text-primary font-bold shadow-xs"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground font-medium"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  {st.icon}
+                  <span>{st.label}</span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <AlertBadge count={st.alertCount} />
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
+                    {st.count}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
 
           {/* RIGHT CONTENT WINDOW */}
           <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-card rounded-2xl border border-border shadow-xs p-5 sm:p-7 overflow-hidden">

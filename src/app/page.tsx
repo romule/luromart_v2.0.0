@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
+import { getPublicLocale } from "@/i18n/server";
 import {
   getObjectPosition,
   normalizeMainPageContent,
+  resolveMainPageLocale,
   type MainPageContent,
 } from "@/lib/site-content";
 
@@ -20,11 +22,16 @@ async function getMainPageContent(): Promise<MainPageContent> {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const content = await getMainPageContent();
-  const title = content.seo_title || `${content.title} — Luromart Studio`;
+  const [content, locale] = await Promise.all([
+    getMainPageContent(),
+    getPublicLocale(),
+  ]);
+  const text = resolveMainPageLocale(content, locale);
+
+  const title = text.seo_title || `${text.title} — Luromart Studio`;
   const description =
-    content.seo_description ||
-    `${content.subtitle} Original paintings, custom portraits, and art classes in Halifax, Nova Scotia.`;
+    text.seo_description ||
+    `${text.subtitle} Original paintings, custom portraits, and art classes in Halifax, Nova Scotia.`;
 
   return {
     title,
@@ -38,7 +45,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function MainPage() {
-  const content = await getMainPageContent();
+  const [content, locale] = await Promise.all([
+    getMainPageContent(),
+    getPublicLocale(),
+  ]);
+  const text = resolveMainPageLocale(content, locale);
   const overlayAlpha = Math.min(80, Math.max(0, content.overlay_opacity)) / 100;
 
   return (
@@ -46,7 +57,7 @@ export default async function MainPage() {
       <div className="absolute inset-0 z-0">
         <Image
           src={content.bg_image_url}
-          alt={content.title}
+          alt={text.title}
           fill
           preload
           quality={90}
@@ -62,16 +73,16 @@ export default async function MainPage() {
 
       <div className="relative z-10 text-center px-4 flex flex-col items-center max-w-4xl">
         <h1 className="text-5xl md:text-7xl font-extrabold text-white drop-shadow-xl font-serif tracking-tight mb-4">
-          {content.title}
+          {text.title}
         </h1>
         <p className="text-xl md:text-2xl text-white/90 font-medium tracking-widest drop-shadow-md mb-8">
-          {content.subtitle}
+          {text.subtitle}
         </p>
         <Link
           href={content.cta_href}
           className="bg-primary hover:bg-primary/90 text-primary-foreground px-8 py-3 rounded-full font-bold shadow-lg transition-transform hover:scale-105 active:scale-95"
         >
-          {content.cta_label}
+          {text.cta_label}
         </Link>
       </div>
     </div>

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LanguageSwitcher, useLocale } from "@/components/LocaleProvider";
+import { PUBLIC_DICTIONARY } from "@/i18n/dictionaries";
 import {
   ChevronDown,
   Palette,
@@ -13,6 +14,7 @@ import {
   Loader2,
   Bell,
   ArrowUpRight,
+  LayoutDashboard,
 } from "lucide-react";
 import AuthSheet from "@/components/AuthSheet";
 import {
@@ -302,13 +304,23 @@ export default function NavbarClient({
   isAdmin,
 }: any) {
   const pathname = usePathname();
+  const { tPublic, adminLocale } = useLocale();
   const isAdminPage = pathname?.startsWith("/admin");
+  const navText = isAdminPage ? PUBLIC_DICTIONARY[adminLocale].nav : tPublic.nav;
   const isDashboard =
     pathname?.startsWith("/dashboard") || pathname?.startsWith("/admin");
 
   const [isOpen, setIsOpen] = useState(false);
   const [isPublicMenuOpen, setIsPublicMenuOpen] = useState(false);
+  const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(false);
   const [loadingId, setLoadingId] = useState<string | null>(null);
+
+  // Reset the dashboard menu silently only after landing on a public page
+  useEffect(() => {
+    if (!isDashboard) {
+      setIsDesktopMenuOpen(false);
+    }
+  }, [isDashboard]);
 
   const closeMenu = () => {
     setIsOpen(false);
@@ -316,11 +328,11 @@ export default function NavbarClient({
   };
 
   const navLinks = [
-    { name: "Main", href: "/" },
-    { name: "About me", href: "/about" },
-    { name: "My services", href: "/services" },
-    { name: "My works", href: "/portfolio" },
-    { name: "Contacts", href: "/contacts" },
+    { name: navText.main, href: "/" },
+    { name: navText.about, href: "/about" },
+    { name: navText.services, href: "/services" },
+    { name: navText.portfolio, href: "/portfolio" },
+    { name: navText.contacts, href: "/contacts" },
   ];
 
   const roleSubtitle = isAdmin
@@ -364,9 +376,10 @@ export default function NavbarClient({
               )}
             </Link>
 
-            <div className="hidden md:flex items-center gap-2 sm:gap-4 shrink-0">
-              {!isDashboard && (
-                <div className="flex items-center gap-6 mr-4">
+            <div className="hidden md:flex items-center gap-4 shrink-0">
+              {/* WEBSITE TABS (PUBLIC) OR LUROMART DROPDOWN (DASHBOARD) */}
+              {!isDashboard ? (
+                <div className="flex items-center gap-6">
                   {navLinks.map((link) => (
                     <Link
                       key={link.name}
@@ -376,69 +389,97 @@ export default function NavbarClient({
                       {link.name}
                     </Link>
                   ))}
-                  {user && (
-                    <Link
-                      href={isAdmin ? "/admin" : "/dashboard"}
-                      className="text-sm font-bold text-primary-foreground bg-primary hover:bg-primary/90 px-4 py-2 rounded-md ml-4 transition-colors"
-                    >
-                      Go to Portal
-                    </Link>
-                  )}
                 </div>
-              )}
-
-              {isDashboard && user && (
-                <>
-                  <div className="relative group mr-2">
-                    <button className="flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-primary transition-colors px-4 py-2 rounded-xl hover:bg-muted cursor-pointer border border-border">
-                      <Palette size={16} /> Luromart{" "}
-                      <ChevronDown
-                        size={14}
-                        className="group-hover:rotate-180 transition-transform duration-200"
-                      />
-                    </button>
-                    <div className="absolute top-full right-0 w-full h-2"></div>
-                    <div className="absolute top-[calc(100%+0.5rem)] right-0 w-48 bg-card border border-border rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 py-2">
+              ) : (
+                user && (
+                  <div className="flex items-center">
+                    <div
+                      className={`flex items-center gap-6 overflow-hidden transition-all duration-300 ease-out ${
+                        isDesktopMenuOpen
+                          ? "max-w-[600px] opacity-100 mr-4"
+                          : "max-w-0 opacity-0 mr-0 pointer-events-none"
+                      }`}
+                    >
                       {navLinks.map((link) => (
                         <Link
                           key={link.name}
                           href={link.href}
-                          className="block px-4 py-2 text-sm text-foreground hover:bg-muted hover:text-primary transition-colors"
+                          className={`text-sm font-medium whitespace-nowrap transition-colors ${
+                            pathname === link.href
+                              ? "text-primary border-b-2 border-primary pb-1"
+                              : "text-foreground/70 hover:text-primary"
+                          }`}
                         >
                           {link.name}
                         </Link>
                       ))}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsDesktopMenuOpen((prev) => !prev)}
+                      title={isDesktopMenuOpen ? "Close menu" : "Website pages"}
+                      aria-label="Website pages"
+                      aria-expanded={isDesktopMenuOpen}
+                      className={`flex items-center justify-center h-9 w-9 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                        isDesktopMenuOpen
+                          ? "border-primary/40 bg-primary/10 text-primary"
+                          : "border-border bg-background/70 hover:bg-muted text-foreground/80 hover:text-primary"
+                      }`}
+                    >
+                      <Menu size={18} />
+                    </button>
                   </div>
+                )
+              )}
 
+              {/* VERTICAL DIVIDER BETWEEN WEBSITE TABS & INTERACTIVE ACTIONS */}
+              <div className="h-6 w-px bg-border shrink-0" />
+
+              {/* INTERACTIVE ACTION BUTTONS (EVEN SPACING) */}
+              <div className="flex items-center gap-2.5">
+                {!isDashboard && user && (
+                  <Link
+                    href={isAdmin ? "/admin" : "/dashboard"}
+                    title={navText.portal}
+                    aria-label={navText.portal}
+                    className="group inline-flex items-center justify-center h-9 px-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow-sm transition-all duration-300"
+                  >
+                    <LayoutDashboard size={16} className="shrink-0" />
+                    <span className="max-w-0 overflow-hidden opacity-0 whitespace-nowrap group-hover:max-w-[140px] group-hover:opacity-100 group-hover:ml-2 transition-all duration-300 ease-out">
+                      {navText.portal}
+                    </span>
+                  </Link>
+                )}
+
+                {isDashboard && user && (
                   <NotificationMenu
                     declinedLessons={declinedLessons}
                     loadingId={loadingId}
                     setLoadingId={setLoadingId}
                     isAdmin={isAdmin}
                   />
-                </>
-              )}
+                )}
 
-              {user ? (
-                <form
-                  action="/auth/signout"
-                  method="post"
-                  className={isDashboard ? "" : "ml-2"}
-                >
-                  <button
-                    type="submit"
-                    className="flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-primary px-3 py-2 rounded-md hover:bg-muted cursor-pointer"
-                  >
-                    <LogOut size={16} /> Sign Out
-                  </button>
-                </form>
-              ) : (
-                <div className="[&_button]:bg-[oklch(0.505_0.213_27.518)] dark:[&_button]:bg-[oklch(0.444_0.177_26.899)] [&_button]:text-white [&_button]:hover:opacity-90 [&_button]:shadow-md [&_button]:rounded-md">
-                  <AuthSheet />
-                </div>
-              )}
-              <div className="flex items-center h-8 pl-4 ml-1 border-l border-border">
+                {user ? (
+                  <form action="/auth/signout" method="post">
+                    <button
+                      type="submit"
+                      title={navText.signOut}
+                      aria-label={navText.signOut}
+                      className="group inline-flex items-center justify-center h-9 px-2.5 rounded-xl border border-border bg-background/70 hover:bg-muted text-foreground/80 hover:text-primary text-sm font-medium transition-all duration-300 cursor-pointer"
+                    >
+                      <LogOut size={16} className="shrink-0" />
+                      <span className="max-w-0 overflow-hidden opacity-0 whitespace-nowrap group-hover:max-w-[120px] group-hover:opacity-100 group-hover:ml-2 transition-all duration-300 ease-out">
+                        {navText.signOut}
+                      </span>
+                    </button>
+                  </form>
+                ) : (
+                  <div className="[&_button]:bg-[oklch(0.505_0.213_27.518)] dark:[&_button]:bg-[oklch(0.444_0.177_26.899)] [&_button]:text-white [&_button]:hover:opacity-90 [&_button]:shadow-md [&_button]:rounded-md">
+                    <AuthSheet />
+                  </div>
+                )}
+
                 <ThemeToggle />
                 <LanguageSwitcher />
               </div>
@@ -489,7 +530,7 @@ export default function NavbarClient({
                   onClick={closeMenu}
                   className="w-full mt-4 h-14 bg-primary text-primary-foreground text-lg font-bold flex items-center justify-center rounded-xl shadow-md"
                 >
-                  Go to Portal
+                  {navText.portal}
                 </Link>
               )}
             </div>
@@ -535,7 +576,7 @@ export default function NavbarClient({
                 onClick={closeMenu}
                 className="w-full flex items-center justify-center gap-2 text-lg font-medium text-foreground/80 hover:text-primary p-3 rounded-lg hover:bg-muted cursor-pointer"
               >
-                <LogOut size={20} /> Sign Out
+                <LogOut size={20} /> {navText.signOut}
               </button>
             </form>
           )}
