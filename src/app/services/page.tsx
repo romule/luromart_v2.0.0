@@ -7,22 +7,10 @@ import {
   normalizeServicesPageContent,
   resolveServiceItemLocale,
   resolveServicesPageLocale,
-  type ServicesBgTheme,
+  SERVICES_BG_SHADE_MAP,
   type ServicesPageContent,
 } from "@/lib/site-content";
 import ServicesGridClient from "@/components/ServicesGridClient";
-
-const BG_THEME_CLASSES: Record<ServicesBgTheme, string> = {
-  primary: "bg-primary text-primary-foreground",
-  background: "bg-background text-foreground",
-  secondary: "bg-secondary text-secondary-foreground",
-  accent: "bg-accent text-accent-foreground",
-  muted: "bg-muted text-foreground",
-  wine: "bg-[#4c0519] text-white",
-  charcoal: "bg-[#18181b] text-white",
-  slate: "bg-[#1e293b] text-white",
-  cream: "bg-[#f8efe6] text-[#3b1c32]",
-};
 
 const CARD_UI_TEXT: Record<
   PublicLocale,
@@ -106,7 +94,7 @@ export default async function ServicesPage() {
   });
 
   return (
-    <div className={`flex flex-col items-center justify-center min-h-[calc(100vh-4rem)] w-full px-4 sm:px-6 lg:px-8 py-14 transition-colors ${BG_THEME_CLASSES[content.bg_theme] || BG_THEME_CLASSES.primary}`}>
+    <div className={`flex flex-col items-center justify-center min-h-[calc(100vh-4rem)] w-full px-4 sm:px-6 lg:px-8 py-14 transition-colors ${(SERVICES_BG_SHADE_MAP[content.bg_theme] || SERVICES_BG_SHADE_MAP["berry-2"]).pageClass}`}>
       <div className="w-full max-w-6xl mx-auto text-center flex flex-col items-center">
         <p className="text-sm font-bold tracking-widest uppercase mb-2 opacity-80">
           {text.eyebrow}

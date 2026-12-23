@@ -32,9 +32,12 @@ import {
   ALLOWED_CTA_ROUTES,
   ALLOWED_SERVICE_ICONS,
   MAX_SERVICE_SLIDES,
+  SERVICES_BG_FAMILIES,
+  SERVICES_BG_SHADE_MAP,
   type ServiceIconKey,
   type ServiceItem,
   type ServiceSlideImage,
+  type ServicesBgFamilyId,
   type ServicesBgTheme,
   type ServicesPageContent,
   type ServicesPageLocalizedFields,
@@ -66,78 +69,6 @@ const ICON_LABELS: Record<ServiceIconKey, string> = {
   brush: "Fine Brush",
   canvas: "Canvas Artwork",
 };
-
-const BG_THEME_OPTIONS: Array<{
-  id: ServicesBgTheme;
-  label: string;
-  labelUk: string;
-  previewClass: string;
-  swatchClass: string;
-}> = [
-  {
-    id: "primary",
-    label: "Primary",
-    labelUk: "Основний",
-    previewClass: "bg-primary/95",
-    swatchClass: "bg-primary",
-  },
-  {
-    id: "background",
-    label: "Canvas",
-    labelUk: "Полотно",
-    previewClass: "bg-background",
-    swatchClass: "bg-background",
-  },
-  {
-    id: "secondary",
-    label: "Secondary",
-    labelUk: "Другий",
-    previewClass: "bg-secondary",
-    swatchClass: "bg-secondary",
-  },
-  {
-    id: "accent",
-    label: "Accent",
-    labelUk: "Акцент",
-    previewClass: "bg-accent",
-    swatchClass: "bg-accent",
-  },
-  {
-    id: "muted",
-    label: "Soft",
-    labelUk: "М'який",
-    previewClass: "bg-muted",
-    swatchClass: "bg-muted",
-  },
-  {
-    id: "wine",
-    label: "Deep Wine",
-    labelUk: "Бордо",
-    previewClass: "bg-[#4c0519]",
-    swatchClass: "bg-[#4c0519]",
-  },
-  {
-    id: "charcoal",
-    label: "Charcoal",
-    labelUk: "Графіт",
-    previewClass: "bg-[#18181b]",
-    swatchClass: "bg-[#18181b]",
-  },
-  {
-    id: "slate",
-    label: "Deep Slate",
-    labelUk: "Темно-синій",
-    previewClass: "bg-[#1e293b]",
-    swatchClass: "bg-[#1e293b]",
-  },
-  {
-    id: "cream",
-    label: "Warm Cream",
-    labelUk: "Кремовий",
-    previewClass: "bg-[#f8efe6]",
-    swatchClass: "bg-[#f8efe6]",
-  },
-];
 
 interface PendingSlideUpload {
   id: string;
@@ -196,6 +127,9 @@ export default function AdminServicesPageEditor({
   const [ctaHref, setCtaHref] = useState(initialContent.cta_href);
   const [bgTheme, setBgTheme] = useState<ServicesBgTheme>(
     initialContent.bg_theme,
+  );
+  const [openBgFamily, setOpenBgFamily] = useState<ServicesBgFamilyId | null>(
+    null,
   );
   const [services, setServices] = useState<ServiceItem[]>(
     initialContent.services,
@@ -680,7 +614,10 @@ export default function AdminServicesPageEditor({
   };
 
   const activeBgOption =
-    BG_THEME_OPTIONS.find((opt) => opt.id === bgTheme) || BG_THEME_OPTIONS[0];
+    SERVICES_BG_SHADE_MAP[bgTheme] || SERVICES_BG_SHADE_MAP["berry-2"];
+  const activeBgFamilyId = bgTheme.split("-")[0] as ServicesBgFamilyId;
+  const openFamilyObj =
+    SERVICES_BG_FAMILIES.find((f) => f.id === openBgFamily) || null;
 
   const zoneLabels = {
     title: isUk ? "Заголовок" : "Header",
@@ -744,28 +681,79 @@ export default function AdminServicesPageEditor({
           </div>
 
           <div
-            className={`relative w-full rounded-2xl border border-border py-7 px-4 flex flex-col items-center justify-center shadow-sm transition-colors duration-300 ${activeBgOption.previewClass}`}
+            className={`relative w-full rounded-2xl border border-border py-7 px-4 flex flex-col items-center justify-center shadow-sm transition-colors duration-300 ${activeBgOption.pageClass}`}
           >
-            {/* FLOATING THEME BACKGROUND COLOR PICKER (TOP-RIGHT CORNER) */}
-            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-card/90 backdrop-blur-sm border border-border shadow-md">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground pr-1">
-                {isUk ? "Фон" : "Bg"}
-              </span>
-              {BG_THEME_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  title={isUk ? opt.labelUk : opt.label}
-                  onClick={() => setBgTheme(opt.id)}
-                  className={`w-5 h-5 rounded-full border transition-transform cursor-pointer ${
-                    opt.swatchClass
-                  } ${
-                    bgTheme === opt.id
-                      ? "ring-2 ring-primary ring-offset-2 ring-offset-card scale-110 border-primary"
-                      : "border-border hover:scale-105"
-                  }`}
-                />
-              ))}
+            {/* FLOATING 4-COLOR FAMILY PICKER + 4-SHADE DROPDOWN (TOP-RIGHT CORNER) */}
+            <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-card/95 backdrop-blur-sm border border-border shadow-md">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {isUk ? "Фон" : "Bg"}
+                </span>
+                {SERVICES_BG_FAMILIES.map((fam) => {
+                  const isFamilyActive = activeBgFamilyId === fam.id;
+                  const isFamilyOpen = openBgFamily === fam.id;
+                  return (
+                    <button
+                      key={fam.id}
+                      type="button"
+                      title={isUk ? fam.labelUk : fam.label}
+                      onClick={() =>
+                        setOpenBgFamily((prev) =>
+                          prev === fam.id ? null : fam.id,
+                        )
+                      }
+                      className={`w-5 h-5 rounded-full border transition-transform cursor-pointer ${
+                        fam.swatchClass
+                      } ${
+                        isFamilyActive || isFamilyOpen
+                          ? "ring-2 ring-primary ring-offset-2 ring-offset-card scale-110 border-primary"
+                          : "border-border hover:scale-105"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+
+              {openFamilyObj && (
+                <div className="p-2 rounded-xl bg-card/95 backdrop-blur-sm border border-border shadow-xl flex flex-col gap-1.5 min-w-[180px] animate-in fade-in zoom-in-95 duration-150">
+                  <div className="flex items-center justify-between px-1.5 pb-1 border-b border-border/70">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                      {isUk ? openFamilyObj.labelUk : openFamilyObj.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setOpenBgFamily(null)}
+                      className="text-muted-foreground hover:text-foreground cursor-pointer"
+                      aria-label="Close shades"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 px-1 py-1">
+                    {openFamilyObj.shades.map((shade) => {
+                      const isSelected = bgTheme === shade.id;
+                      return (
+                        <button
+                          key={shade.id}
+                          type="button"
+                          title={isUk ? shade.labelUk : shade.label}
+                          onClick={() => {
+                            setBgTheme(shade.id);
+                            setOpenBgFamily(null);
+                          }}
+                          className={`w-8 h-8 rounded-lg border transition-transform cursor-pointer ${
+                            shade.swatchClass
+                          } ${
+                            isSelected
+                              ? "ring-2 ring-primary ring-offset-2 ring-offset-card scale-105 border-primary"
+                              : "border-border hover:scale-105"
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {previewService && (

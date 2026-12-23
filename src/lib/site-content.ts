@@ -380,28 +380,222 @@ export type ServiceIconKey =
   | "brush"
   | "canvas";
 
-export type ServicesBgTheme =
-  | "primary"
-  | "background"
-  | "secondary"
-  | "accent"
-  | "muted"
-  | "wine"
-  | "charcoal"
-  | "slate"
-  | "cream";
+export type ServicesBgFamilyId = "berry" | "plum" | "sage" | "sand";
 
-export const ALLOWED_SERVICES_BG_THEMES: ServicesBgTheme[] = [
-  "primary",
-  "background",
-  "secondary",
-  "accent",
-  "muted",
-  "wine",
-  "charcoal",
-  "slate",
-  "cream",
+export type ServicesBgTheme =
+  | "berry-1"
+  | "berry-2"
+  | "berry-3"
+  | "berry-4"
+  | "plum-1"
+  | "plum-2"
+  | "plum-3"
+  | "plum-4"
+  | "sage-1"
+  | "sage-2"
+  | "sage-3"
+  | "sage-4"
+  | "sand-1"
+  | "sand-2"
+  | "sand-3"
+  | "sand-4";
+
+export interface ServicesBgShadeOption {
+  id: ServicesBgTheme;
+  label: string;
+  labelUk: string;
+  /** Tailwind classes applied to both the live /services page and CMS preview */
+  pageClass: string;
+  /** Swatch classes reflecting light + dark mode */
+  swatchClass: string;
+}
+
+export interface ServicesBgFamily {
+  id: ServicesBgFamilyId;
+  label: string;
+  labelUk: string;
+  swatchClass: string;
+  shades: ServicesBgShadeOption[];
+}
+
+/**
+ * 4 Luromart palette color families × 4 distinct theme-aware shades.
+ * Every shade is chosen to contrast with both `bg-card` (#fff / #4d2d52)
+ * and the CTA button `bg-accent` (#ffcf9c / #9a4c95) in light and dark mode.
+ */
+export const SERVICES_BG_FAMILIES: ServicesBgFamily[] = [
+  {
+    id: "berry",
+    label: "Berry",
+    labelUk: "Ягідний",
+    swatchClass: "bg-[#ca054d] dark:bg-[#5c0d2c]",
+    shades: [
+      {
+        id: "berry-1",
+        label: "Blush Rose",
+        labelUk: "Ніжна троянда",
+        pageClass:
+          "bg-[#f9dce6] text-[#3b1c32] dark:bg-[#2d1222] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#f9dce6] dark:bg-[#2d1222]",
+      },
+      {
+        id: "berry-2",
+        label: "Studio Berry",
+        labelUk: "Студійний ягідний",
+        pageClass:
+          "bg-[#ca054d] text-white dark:bg-[#5c0d2c] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#ca054d] dark:bg-[#5c0d2c]",
+      },
+      {
+        id: "berry-3",
+        label: "Deep Burgundy",
+        labelUk: "Глибокий бордо",
+        pageClass:
+          "bg-[#8c0c3c] text-white dark:bg-[#3f0920] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#8c0c3c] dark:bg-[#3f0920]",
+      },
+      {
+        id: "berry-4",
+        label: "Dark Wine",
+        labelUk: "Темне вино",
+        pageClass:
+          "bg-[#4a0823] text-white dark:bg-[#1e0814] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#4a0823] dark:bg-[#1e0814]",
+      },
+    ],
+  },
+  {
+    id: "plum",
+    label: "Plum",
+    labelUk: "Сливовий",
+    swatchClass: "bg-[#3b1c32] dark:bg-[#1d1a31]",
+    shades: [
+      {
+        id: "plum-1",
+        label: "Soft Lilac",
+        labelUk: "Світлий бузок",
+        pageClass:
+          "bg-[#ece4f2] text-[#3b1c32] dark:bg-[#1d1a31] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#ece4f2] dark:bg-[#1d1a31]",
+      },
+      {
+        id: "plum-2",
+        label: "Dusty Mauve",
+        labelUk: "Припилена слива",
+        pageClass:
+          "bg-[#6b3a5e] text-white dark:bg-[#2a1f3d] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#6b3a5e] dark:bg-[#2a1f3d]",
+      },
+      {
+        id: "plum-3",
+        label: "Royal Plum",
+        labelUk: "Королівська слива",
+        pageClass:
+          "bg-[#3b1c32] text-white dark:bg-[#141122] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#3b1c32] dark:bg-[#141122]",
+      },
+      {
+        id: "plum-4",
+        label: "Midnight Indigo",
+        labelUk: "Опівнічний індиго",
+        pageClass:
+          "bg-[#210f1d] text-white dark:bg-[#0d0a17] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#210f1d] dark:bg-[#0d0a17]",
+      },
+    ],
+  },
+  {
+    id: "sage",
+    label: "Sage",
+    labelUk: "Шавлія",
+    swatchClass: "bg-[#a4d4b4] dark:bg-[#1d3b30]",
+    shades: [
+      {
+        id: "sage-1",
+        label: "Mint Mist",
+        labelUk: "М'ятний туман",
+        pageClass:
+          "bg-[#e3f2e8] text-[#1f3a2c] dark:bg-[#13261f] dark:text-[#e8f5ee]",
+        swatchClass: "bg-[#e3f2e8] dark:bg-[#13261f]",
+      },
+      {
+        id: "sage-2",
+        label: "Studio Sage",
+        labelUk: "Студійна шавлія",
+        pageClass:
+          "bg-[#a4d4b4] text-[#1f3a2c] dark:bg-[#1d3b30] dark:text-[#e8f5ee]",
+        swatchClass: "bg-[#a4d4b4] dark:bg-[#1d3b30]",
+      },
+      {
+        id: "sage-3",
+        label: "Eucalyptus",
+        labelUk: "Евкаліпт",
+        pageClass:
+          "bg-[#3d6b56] text-white dark:bg-[#102b22] dark:text-[#e8f5ee]",
+        swatchClass: "bg-[#3d6b56] dark:bg-[#102b22]",
+      },
+      {
+        id: "sage-4",
+        label: "Deep Pine",
+        labelUk: "Глибока хвоя",
+        pageClass:
+          "bg-[#1d3b2e] text-white dark:bg-[#0a1a15] dark:text-[#e8f5ee]",
+        swatchClass: "bg-[#1d3b2e] dark:bg-[#0a1a15]",
+      },
+    ],
+  },
+  {
+    id: "sand",
+    label: "Terracotta",
+    labelUk: "Теракота",
+    swatchClass: "bg-[#b96d40] dark:bg-[#4d2c1d]",
+    shades: [
+      {
+        id: "sand-1",
+        label: "Warm Canvas",
+        labelUk: "Тепле полотно",
+        pageClass:
+          "bg-[#fdf5f0] text-[#3b1c32] dark:bg-[#241914] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#fdf5f0] dark:bg-[#241914]",
+      },
+      {
+        id: "sand-2",
+        label: "Warm Clay",
+        labelUk: "Тепла глина",
+        pageClass:
+          "bg-[#e6c9b5] text-[#3b1c32] dark:bg-[#38241b] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#e6c9b5] dark:bg-[#38241b]",
+      },
+      {
+        id: "sand-3",
+        label: "Terracotta",
+        labelUk: "Теракота",
+        pageClass:
+          "bg-[#b96d40] text-white dark:bg-[#4d2c1d] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#b96d40] dark:bg-[#4d2c1d]",
+      },
+      {
+        id: "sand-4",
+        label: "Dark Espresso",
+        labelUk: "Темний еспресо",
+        pageClass:
+          "bg-[#5c321c] text-white dark:bg-[#1a110d] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#5c321c] dark:bg-[#1a110d]",
+      },
+    ],
+  },
 ];
+
+export const SERVICES_BG_SHADE_MAP: Record<
+  ServicesBgTheme,
+  ServicesBgShadeOption
+> = Object.fromEntries(
+  SERVICES_BG_FAMILIES.flatMap((fam) => fam.shades.map((s) => [s.id, s])),
+) as Record<ServicesBgTheme, ServicesBgShadeOption>;
+
+export const ALLOWED_SERVICES_BG_THEMES: ServicesBgTheme[] = Object.keys(
+  SERVICES_BG_SHADE_MAP,
+) as ServicesBgTheme[];
 
 export const MAX_SERVICE_SLIDES = 3;
 
@@ -550,7 +744,7 @@ export const DEFAULT_SERVICE_ITEMS: ServiceItem[] = [
 export const DEFAULT_SERVICES_PAGE_CONTENT: ServicesPageContent = {
   ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.en,
   cta_href: "/contacts",
-  bg_theme: "primary",
+  bg_theme: "berry-2",
   services: DEFAULT_SERVICE_ITEMS.map((item) => ({
     ...item,
     slides: [...item.slides],
@@ -712,13 +906,24 @@ export function normalizeServicesPageContent(
     services = DEFAULT_SERVICES_PAGE_CONTENT.services;
   }
 
+  const LEGACY_BG_MAP: Record<string, ServicesBgTheme> = {
+    primary: "berry-2",
+    background: "sand-1",
+    secondary: "sage-2",
+    accent: "sand-2",
+    muted: "plum-1",
+    wine: "berry-3",
+    charcoal: "plum-4",
+    slate: "plum-3",
+    cream: "sand-1",
+  };
   const rawBgTheme =
-    typeof data.bg_theme === "string" ? data.bg_theme.trim() : "primary";
+    typeof data.bg_theme === "string" ? data.bg_theme.trim() : "berry-2";
   const bg_theme: ServicesBgTheme = ALLOWED_SERVICES_BG_THEMES.includes(
     rawBgTheme as ServicesBgTheme,
   )
     ? (rawBgTheme as ServicesBgTheme)
-    : "primary";
+    : LEGACY_BG_MAP[rawBgTheme] || "berry-2";
 
   return {
     ...translations.en,
