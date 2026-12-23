@@ -30,7 +30,6 @@ import {
 import { createClient as createBrowserSupabase } from "@/utils/supabase/client";
 import {
   ALLOWED_CTA_ROUTES,
-  ALLOWED_SERVICE_ICONS,
   MAX_SERVICE_SLIDES,
   SERVICES_BG_FAMILIES,
   SERVICES_BG_SHADE_MAP,
@@ -43,6 +42,7 @@ import {
   type ServicesPageLocalizedFields,
 } from "@/lib/site-content";
 import { prepareImageForUpload } from "@/lib/image-prep";
+import IconSearchPopover from "@/components/IconSearchPopover";
 import { CMS_ZONE_STYLES } from "@/lib/cms-zones";
 import { saveServicesPageContentAction } from "@/actions/cms";
 import { translateFieldsAction } from "@/actions/translate";
@@ -54,60 +54,18 @@ import {
   type PublicLocale,
 } from "@/i18n/config";
 import {
+  DEFAULT_QUICK_ICON_IDS,
+  SERVICE_ICON_CATALOG,
   ServiceFlipCard,
   ServiceIcon,
   type ServiceCardZoneKey,
 } from "@/components/ServicesGridClient";
-
-const ICON_LABELS: Record<ServiceIconKey, string> = {
-  paintbrush: "Paintbrush",
-  pentool: "Illustration Pen",
-  palette: "Color Palette",
-  frame: "Picture Frame",
-  book: "Book Illustration",
-  pencil: "Sketch Pencil",
-  brush: "Fine Brush",
-  canvas: "Canvas Artwork",
-};
 
 interface PendingSlideUpload {
   id: string;
   serviceId: string;
   file: File;
   localUrl: string;
-}
-
-interface PendingIconUpload {
-  serviceId: string;
-  file: File;
-  localUrl: string;
-}
-
-async function validateSvgFile(file: File): Promise<void> {
-  const lowerName = file.name.toLowerCase();
-  if (!lowerName.endsWith(".svg")) {
-    throw new Error("Only .svg files are allowed for custom icons.");
-  }
-  if (file.type && file.type !== "image/svg+xml") {
-    throw new Error("Invalid file type. Please upload a real SVG file.");
-  }
-  if (file.size > 100 * 1024) {
-    throw new Error("SVG icon must be 100 KB or smaller.");
-  }
-
-  const text = await file.text();
-  const trimmed = text.trim();
-  if (!trimmed.includes("<svg") || !trimmed.includes("</svg>")) {
-    throw new Error("This file does not contain valid SVG markup.");
-  }
-  if (
-    /<script[\s>]/i.test(trimmed) ||
-    /javascript:/i.test(trimmed) ||
-    /\son[a-z]+\s*=/i.test(trimmed) ||
-    /<foreignObject[\s>]/i.test(trimmed)
-  ) {
-    throw new Error("SVG contains unsafe scripts or event handlers.");
-  }
 }
 
 export default function AdminServicesPageEditor({
@@ -142,7 +100,6 @@ export default function AdminServicesPageEditor({
   const [pendingUploads, setPendingUploads] = useState<PendingSlideUpload[]>(
     [],
   );
-  const [pendingIcons, setPendingIcons] = useState<PendingIconUpload[]>([]);
   const [showPageSettings, setShowPageSettings] = useState(false);
   const [preparingServiceId, setPreparingServiceId] = useState<string | null>(
     null,
@@ -167,7 +124,6 @@ export default function AdminServicesPageEditor({
   useEffect(() => {
     return () => {
       pendingUploads.forEach((p) => URL.revokeObjectURL(p.localUrl));
-      pendingIcons.forEach((p) => URL.revokeObjectURL(p.localUrl));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -183,7 +139,6 @@ export default function AdminServicesPageEditor({
 
   const hasChanges =
     pendingUploads.length > 0 ||
-    pendingIcons.length > 0 ||
     ctaHref !== initialContent.cta_href ||
     bgTheme !== initialContent.bg_theme ||
     JSON.stringify(pageTranslations) !==
@@ -214,63 +169,11 @@ export default function AdminServicesPageEditor({
     );
   };
 
-  const updateServiceIcon = (serviceId: string, icon: ServiceIconKey) => {
+  const selectServiceIcon = (serviceId: string, iconId: string) => {
     setPreviewServiceId(serviceId);
-    // Clear any custom SVG when choosing a built-in icon
-    setPendingIcons((prev) => {
-      prev
-        .filter((p) => p.serviceId === serviceId)
-        .forEach((p) => URL.revokeObjectURL(p.localUrl));
-      return prev.filter((p) => p.serviceId !== serviceId);
-    });
     setServices((prev) =>
       prev.map((svc) =>
-        svc.id === serviceId
-          ? { ...svc, icon, custom_icon_url: null, custom_icon_path: null }
-          : svc,
-      ),
-    );
-  };
-
-  const handleSvgIconPicked = async (
-    serviceId: string,
-    file?: File | null,
-  ) => {
-    if (!file) return;
-    setPreviewServiceId(serviceId);
-    try {
-      await validateSvgFile(file);
-      const localUrl = URL.createObjectURL(file);
-      setPendingIcons((prev) => {
-        prev
-          .filter((p) => p.serviceId === serviceId)
-          .forEach((p) => URL.revokeObjectURL(p.localUrl));
-        return [
-          ...prev.filter((p) => p.serviceId !== serviceId),
-          { serviceId, file, localUrl },
-        ];
-      });
-    } catch (err: any) {
-      showAlert({
-        status: "error",
-        title: isUk ? "Невірний SVG файл" : "Invalid SVG Icon",
-        message: err?.message || "Please upload a valid .svg icon file.",
-      });
-    }
-  };
-
-  const handleRemoveCustomIcon = (serviceId: string) => {
-    setPendingIcons((prev) => {
-      prev
-        .filter((p) => p.serviceId === serviceId)
-        .forEach((p) => URL.revokeObjectURL(p.localUrl));
-      return prev.filter((p) => p.serviceId !== serviceId);
-    });
-    setServices((prev) =>
-      prev.map((svc) =>
-        svc.id === serviceId
-          ? { ...svc, custom_icon_url: null, custom_icon_path: null }
-          : svc,
+        svc.id === serviceId ? { ...svc, icon: iconId } : svc,
       ),
     );
   };
@@ -293,8 +196,6 @@ export default function AdminServicesPageEditor({
     const newItem: ServiceItem = {
       id: newId,
       icon: "palette",
-      custom_icon_url: null,
-      custom_icon_path: null,
       slides: [],
       translations: {
         en: { title: "New Service", description: "" },
@@ -303,7 +204,7 @@ export default function AdminServicesPageEditor({
         ru: { title: "Новая услуга", description: "" },
       },
     };
-    setServices((prev) => [...prev, newItem]);
+    setServices((prev) => [newItem, ...prev]);
     setPreviewServiceId(newId);
   };
 
@@ -312,12 +213,6 @@ export default function AdminServicesPageEditor({
     const next = services.filter((s) => s.id !== id);
     setServices(next);
     setPendingUploads((prev) => {
-      prev
-        .filter((p) => p.serviceId === id)
-        .forEach((p) => URL.revokeObjectURL(p.localUrl));
-      return prev.filter((p) => p.serviceId !== id);
-    });
-    setPendingIcons((prev) => {
       prev
         .filter((p) => p.serviceId === id)
         .forEach((p) => URL.revokeObjectURL(p.localUrl));
@@ -364,7 +259,9 @@ export default function AdminServicesPageEditor({
     );
     showAlert({
       status: "success",
-      title: isUk ? "Перекладено на всі 4 мови" : "Translated to All 4 Languages",
+      title: isUk
+        ? "Перекладено на всі 4 мови"
+        : "Translated to All 4 Languages",
       message: isUk
         ? "Вкладки EN, UA, PL та RU для активної послуги заповнено."
         : "EN, UA, PL, and RU tabs for the active service have been filled.",
@@ -450,9 +347,7 @@ export default function AdminServicesPageEditor({
 
   const handleDiscardChanges = () => {
     pendingUploads.forEach((p) => URL.revokeObjectURL(p.localUrl));
-    pendingIcons.forEach((p) => URL.revokeObjectURL(p.localUrl));
     setPendingUploads([]);
-    setPendingIcons([]);
     setPageTranslations(initialContent.translations);
     setCtaHref(initialContent.cta_href);
     setBgTheme(initialContent.bg_theme);
@@ -472,8 +367,6 @@ export default function AdminServicesPageEditor({
 
     try {
       const slidesByService = new Map<string, ServiceSlideImage[]>();
-      const iconsByService = new Map<string, { url: string; path: string }>();
-
       for (const item of pendingUploads) {
         const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
         const filePath = `services/${item.serviceId}-${Date.now()}-${safeName}`;
@@ -506,51 +399,17 @@ export default function AdminServicesPageEditor({
         slidesByService.set(item.serviceId, list);
       }
 
-      for (const iconItem of pendingIcons) {
-        const safeName = iconItem.file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-        const filePath = `services/icons/${iconItem.serviceId}-${Date.now()}-${safeName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("site-media")
-          .upload(filePath, iconItem.file, {
-            contentType: "image/svg+xml",
-            cacheControl: "31536000",
-            upsert: false,
-          });
-
-        if (uploadError) {
-          throw new Error(
-            uploadError.message || "Failed to upload SVG icon.",
-          );
-        }
-
-        uploadedPaths.push(filePath);
-        const { data: publicUrlData } = supabase.storage
-          .from("site-media")
-          .getPublicUrl(filePath);
-
-        iconsByService.set(iconItem.serviceId, {
-          url: publicUrlData.publicUrl,
-          path: filePath,
-        });
-      }
-
       const nextServices: ServiceItem[] = services.map((svc) => {
         const addedSlides = slidesByService.get(svc.id) || [];
-        const uploadedIcon = iconsByService.get(svc.id);
-        return {
-          ...svc,
-          ...(uploadedIcon
-            ? {
-                custom_icon_url: uploadedIcon.url,
-                custom_icon_path: uploadedIcon.path,
-              }
-            : {}),
-          slides:
-            addedSlides.length > 0
-              ? [...svc.slides, ...addedSlides].slice(0, MAX_SERVICE_SLIDES)
-              : svc.slides,
-        };
+        return addedSlides.length > 0
+          ? {
+              ...svc,
+              slides: [...svc.slides, ...addedSlides].slice(
+                0,
+                MAX_SERVICE_SLIDES,
+              ),
+            }
+          : svc;
       });
 
       const result = await saveServicesPageContentAction({
@@ -574,17 +433,15 @@ export default function AdminServicesPageEditor({
       }
 
       pendingUploads.forEach((p) => URL.revokeObjectURL(p.localUrl));
-      pendingIcons.forEach((p) => URL.revokeObjectURL(p.localUrl));
       setPendingUploads([]);
-      setPendingIcons([]);
       setServices(nextServices);
 
       showAlert({
         status: "success",
         title: isUk ? "Сторінку «Послуги» оновлено" : "Services Published",
         message: isUk
-          ? "Ваші послуги та фото робіт вже на сайті."
-          : "Your service cards and work photos are now live on /services.",
+          ? "Ваші послуги, іконки та фото робіт вже на сайті."
+          : "Your service cards, traced SVG icons, and work photos are now live on /services.",
         onClose: () => router.refresh(),
       });
     } catch (err: any) {
@@ -607,11 +464,6 @@ export default function AdminServicesPageEditor({
       .filter((p) => p.serviceId === svc.id)
       .map((p) => ({ id: p.id, url: p.localUrl, path: "" })),
   ];
-
-  const getActiveIconUrl = (svc: ServiceItem): string | null => {
-    const pending = pendingIcons.find((p) => p.serviceId === svc.id);
-    return pending?.localUrl || svc.custom_icon_url || null;
-  };
 
   const activeBgOption =
     SERVICES_BG_SHADE_MAP[bgTheme] || SERVICES_BG_SHADE_MAP["berry-2"];
@@ -762,7 +614,6 @@ export default function AdminServicesPageEditor({
                 service={{
                   id: previewService.id,
                   icon: previewService.icon,
-                  custom_icon_url: getActiveIconUrl(previewService),
                   title:
                     previewService.translations[editLocale]?.title ||
                     previewService.translations.en?.title ||
@@ -858,7 +709,6 @@ export default function AdminServicesPageEditor({
             );
             const totalPhotos = svc.slides.length + rowPending.length;
             const isRowPreparing = preparingServiceId === svc.id;
-            const activeIconUrl = getActiveIconUrl(svc);
 
             return (
               <div
@@ -896,7 +746,7 @@ export default function AdminServicesPageEditor({
 
                 {/* 2-COLUMN ROW CONTENT */}
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
-                  {/* LEFT COLUMN: HEADER, ART ICONS + SVG UPLOAD, DESCRIPTION */}
+                  {/* LEFT COLUMN: HEADER, ART ICONS + TRACED SVG LIST + UPLOAD, DESCRIPTION */}
                   <div className="space-y-4 flex flex-col">
                     {/* HEADER INPUT (AMBER) */}
                     <div
@@ -934,7 +784,7 @@ export default function AdminServicesPageEditor({
                       </div>
                     </div>
 
-                    {/* ART ICON PICKER + CUSTOM SVG UPLOAD (SKY) */}
+                    {/* ART ICON PICKER + SHARED CUSTOM TRACED SVG ICONS + IMAGE->SVG UPLOAD (SKY) */}
                     <div
                       className="flex flex-col"
                       onMouseEnter={() => setActiveZone("icon")}
@@ -950,17 +800,20 @@ export default function AdminServicesPageEditor({
                       <div
                         className={`rounded-xl rounded-tl-none border-2 bg-background p-2 flex flex-wrap items-center justify-between gap-2 transition-all ${CMS_ZONE_STYLES.sky.inputBox}`}
                       >
+                        {/* ICON LIST: 8 QUICK ICONS + CURRENT SEARCHED ICON */}
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {ALLOWED_SERVICE_ICONS.map((iconKey) => {
-                            const isSelected =
-                              !activeIconUrl && svc.icon === iconKey;
+                          {DEFAULT_QUICK_ICON_IDS.map((iconKey) => {
+                            const isSelected = svc.icon === iconKey;
+                            const meta = SERVICE_ICON_CATALOG.find(
+                              (c) => c.id === iconKey,
+                            );
                             return (
                               <button
                                 key={iconKey}
                                 type="button"
-                                title={ICON_LABELS[iconKey]}
+                                title={meta?.label || iconKey}
                                 onClick={() =>
-                                  updateServiceIcon(svc.id, iconKey)
+                                  selectServiceIcon(svc.id, iconKey)
                                 }
                                 className={`h-9 w-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                                   isSelected
@@ -972,57 +825,34 @@ export default function AdminServicesPageEditor({
                               </button>
                             );
                           })}
-                        </div>
 
-                        {activeIconUrl ? (
-                          <div className="ml-auto inline-flex items-center gap-2 h-9 pl-3 pr-1.5 rounded-lg border-2 border-primary bg-primary/12 text-primary shadow-xs">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={activeIconUrl}
-                              alt="Custom SVG"
-                              className="w-5 h-5 object-contain"
-                            />
-                            <span className="text-xs font-bold">
-                              {isUk ? "Свій SVG" : "Custom SVG"}
-                            </span>
+                          {!DEFAULT_QUICK_ICON_IDS.includes(svc.icon) && (
                             <button
                               type="button"
-                              onClick={() => handleRemoveCustomIcon(svc.id)}
                               title={
-                                isUk ? "Прибрати SVG" : "Remove custom SVG"
+                                SERVICE_ICON_CATALOG.find(
+                                  (c) => c.id === svc.icon,
+                                )?.label || svc.icon
                               }
-                              className="p-1 rounded-md hover:bg-primary/20 cursor-pointer"
+                              onClick={() =>
+                                selectServiceIcon(svc.id, svc.icon)
+                              }
+                              className="h-9 w-9 rounded-lg border bg-primary text-primary-foreground border-primary shadow-xs flex items-center justify-center cursor-pointer"
                             >
-                              <X size={13} />
+                              <ServiceIcon icon={svc.icon} size={16} />
                             </button>
-                          </div>
-                        ) : (
-                          <label
-                            title={
-                              isUk
-                                ? "Завантажити власну SVG іконку"
-                                : "Upload custom .svg icon"
-                            }
-                            className="ml-auto inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border-2 border-dashed border-primary/60 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors cursor-pointer shrink-0"
-                          >
-                            <input
-                              type="file"
-                              accept=".svg,image/svg+xml"
-                              className="hidden"
-                              onChange={(e) => {
-                                handleSvgIconPicked(
-                                  svc.id,
-                                  e.target.files?.[0],
-                                );
-                                e.target.value = "";
-                              }}
-                            />
-                            <Upload size={14} />
-                            <span>
-                              {isUk ? "Завантажити SVG" : "Upload SVG"}
-                            </span>
-                          </label>
-                        )}
+                          )}
+                        </div>
+
+                        {/* LOCAL SEARCHABLE ICON LIBRARY POPOVER (FAR RIGHT) */}
+                        <IconSearchPopover
+                          isUk={isUk}
+                          selectedIcon={svc.icon}
+                          disabled={isSaving}
+                          onSelectIcon={(iconId) =>
+                            selectServiceIcon(svc.id, iconId)
+                          }
+                        />
                       </div>
                     </div>
 

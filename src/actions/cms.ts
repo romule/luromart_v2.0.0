@@ -201,22 +201,6 @@ export async function saveServicesPageContentAction(
     if (svc.slides.length > 3) {
       return { error: "Each service can have at most 3 photos." };
     }
-    if (svc.custom_icon_url) {
-      try {
-        const parsedIconUrl = new URL(svc.custom_icon_url);
-        if (parsedIconUrl.protocol !== "https:") {
-          return { error: "Custom icon URL must use HTTPS." };
-        }
-      } catch {
-        return { error: "Invalid custom icon URL." };
-      }
-    }
-    if (
-      svc.custom_icon_path &&
-      !svc.custom_icon_path.startsWith("services/icons/")
-    ) {
-      return { error: "Invalid custom icon storage path." };
-    }
     for (const slide of svc.slides) {
       try {
         const parsedUrl = new URL(slide.url);
@@ -246,7 +230,6 @@ export async function saveServicesPageContentAction(
   const oldPaths = new Set<string>();
   if (oldNormalized) {
     for (const svc of oldNormalized.services) {
-      if (svc.custom_icon_path) oldPaths.add(svc.custom_icon_path);
       for (const slide of svc.slides) {
         if (slide.path) oldPaths.add(slide.path);
       }
@@ -255,7 +238,6 @@ export async function saveServicesPageContentAction(
 
   const nextPaths = new Set<string>();
   for (const svc of normalized.services) {
-    if (svc.custom_icon_path) nextPaths.add(svc.custom_icon_path);
     for (const slide of svc.slides) {
       if (slide.path) nextPaths.add(slide.path);
     }
