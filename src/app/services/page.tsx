@@ -86,7 +86,6 @@ export default async function ServicesPage() {
     return {
       id: svc.id,
       icon: svc.icon,
-      custom_icon_url: svc.custom_icon_url,
       title: loc.title,
       description: loc.description,
       slides: svc.slides,

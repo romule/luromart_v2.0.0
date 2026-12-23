@@ -370,15 +370,7 @@ export function getObjectPosition(focal: FocalPoint): string {
   return "center center";
 }
 
-export type ServiceIconKey =
-  | "paintbrush"
-  | "pentool"
-  | "palette"
-  | "frame"
-  | "book"
-  | "pencil"
-  | "brush"
-  | "canvas";
+export type ServiceIconKey = string;
 
 export type ServicesBgFamilyId = "berry" | "plum" | "sage" | "sand";
 
@@ -624,8 +616,6 @@ export interface ServiceItemLocalized {
 export interface ServiceItem {
   id: string;
   icon: ServiceIconKey;
-  custom_icon_url?: string | null;
-  custom_icon_path?: string | null;
   slides: ServiceSlideImage[];
   translations: Record<PublicLocale, ServiceItemLocalized>;
 }
@@ -796,11 +786,10 @@ function sanitizeServiceItem(raw: unknown, index: number): ServiceItem | null {
       ? obj.id.trim()
       : `service-${index + 1}`;
 
-  const rawIcon = typeof obj.icon === "string" ? obj.icon : "paintbrush";
-  const icon: ServiceIconKey = ALLOWED_SERVICE_ICONS.includes(
-    rawIcon as ServiceIconKey,
-  )
-    ? (rawIcon as ServiceIconKey)
+  const rawIcon =
+    typeof obj.icon === "string" ? obj.icon.trim().toLowerCase() : "";
+  const icon: ServiceIconKey = /^[a-z0-9-]+$/.test(rawIcon)
+    ? rawIcon
     : "paintbrush";
 
   const rawSlides = Array.isArray(obj.slides) ? obj.slides : [];
@@ -861,16 +850,7 @@ function sanitizeServiceItem(raw: unknown, index: number): ServiceItem | null {
     };
   }
 
-  const custom_icon_url =
-    typeof obj.custom_icon_url === "string" && obj.custom_icon_url.trim()
-      ? obj.custom_icon_url.trim()
-      : null;
-  const custom_icon_path =
-    typeof obj.custom_icon_path === "string" && obj.custom_icon_path.trim()
-      ? obj.custom_icon_path.trim()
-      : null;
-
-  return { id, icon, custom_icon_url, custom_icon_path, slides, translations };
+  return { id, icon, slides, translations };
 }
 
 export function normalizeServicesPageContent(

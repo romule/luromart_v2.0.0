@@ -10,50 +10,163 @@ import {
   Pencil,
   Brush,
   Image as ImageIcon,
+  GraduationCap,
+  School,
+  Gift,
+  Heart,
+  Sparkles,
+  Star,
+  Sun,
+  Moon,
+  Flower2,
+  Leaf,
+  Trees,
+  Camera,
+  Scissors,
+  Ruler,
+  Compass,
+  Layers,
+  Shapes,
+  Wand2,
+  Crown,
+  Gem,
+  Feather,
+  Lamp,
+  Home,
+  Users,
+  User,
+  Baby,
+  Smile,
+  Music,
+  Coffee,
+  Award,
+  Medal,
+  Trophy,
+  Globe,
+  MapPin,
+  Calendar,
+  Clock,
+  Mail,
+  MessageCircle,
+  ShoppingBag,
+  Tag,
+  Package,
+  Truck,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   RotateCcw,
   Images,
+  type LucideIcon,
 } from "lucide-react";
-import type { ServiceIconKey, ServiceSlideImage } from "@/lib/site-content";
+import type { ServiceSlideImage } from "@/lib/site-content";
 import { CMS_ZONE_STYLES } from "@/lib/cms-zones";
 
 export type ServiceCardZoneKey = "title" | "icon" | "description";
+
+export interface ServiceIconMeta {
+  id: string;
+  label: string;
+  tags: string[];
+  Icon: LucideIcon;
+}
+
+export const SERVICE_ICON_CATALOG: ServiceIconMeta[] = [
+  // Default 8 quick-pick art icons
+  { id: "paintbrush", label: "Paintbrush", tags: ["art", "paint", "painting", "brush", "живопис", "пензель"], Icon: Paintbrush },
+  { id: "pentool", label: "Illustration Pen", tags: ["art", "illustration", "draw", "pen", "design", "ілюстрація", "перо"], Icon: PenTool },
+  { id: "palette", label: "Color Palette", tags: ["art", "paint", "color", "palette", "studio", "палітра", "фарби"], Icon: Palette },
+  { id: "frame", label: "Picture Frame", tags: ["art", "frame", "portrait", "wall", "decor", "рамка", "картина"], Icon: Frame },
+  { id: "book", label: "Book Illustration", tags: ["book", "story", "children", "illustration", "read", "книга", "казка"], Icon: BookOpen },
+  { id: "pencil", label: "Sketch Pencil", tags: ["draw", "sketch", "pencil", "art", "drawing", "олівець", "ескіз"], Icon: Pencil },
+  { id: "brush", label: "Fine Brush", tags: ["art", "brush", "paint", "watercolor", "oil", "пензлик", "акварель"], Icon: Brush },
+  { id: "canvas", label: "Canvas Artwork", tags: ["art", "canvas", "picture", "photo", "gallery", "полотно", "галерея"], Icon: ImageIcon },
+
+  // School, Classes & People
+  { id: "graduation", label: "Art Classes", tags: ["school", "class", "lesson", "learn", "teacher", "study", "школа", "уроки", "навчання"], Icon: GraduationCap },
+  { id: "school", label: "School Studio", tags: ["school", "academy", "studio", "building", "школа", "студія"], Icon: School },
+  { id: "users", label: "Family / Group", tags: ["family", "group", "portrait", "people", "class", "сім'я", "група", "портрет"], Icon: Users },
+  { id: "user", label: "Portrait", tags: ["portrait", "person", "individual", "face", "портрет", "індивідуально"], Icon: User },
+  { id: "baby", label: "Kids Art", tags: ["kids", "child", "children", "baby", "діти", "дитячий"], Icon: Baby },
+  { id: "smile", label: "Fun & Creative", tags: ["kids", "happy", "smile", "fun", "радість", "діти"], Icon: Smile },
+
+  // Gifts, Events & Special
+  { id: "gift", label: "Gift", tags: ["gift", "present", "birthday", "holiday", "подарунок", "свято"], Icon: Gift },
+  { id: "heart", label: "Love & Wedding", tags: ["heart", "love", "wedding", "anniversary", "gift", "серце", "весілля"], Icon: Heart },
+  { id: "sparkles", label: "Custom Magic", tags: ["magic", "custom", "special", "creative", "sparkles", "магія", "ідея"], Icon: Sparkles },
+  { id: "star", label: "Featured", tags: ["star", "best", "top", "special", "зірка"], Icon: Star },
+  { id: "crown", label: "Premium", tags: ["crown", "vip", "royal", "premium", "корона"], Icon: Crown },
+  { id: "gem", label: "Fine Art", tags: ["gem", "jewel", "luxury", "unique", "ексклюзив"], Icon: Gem },
+
+  // Tools, Craft & Design
+  { id: "scissors", label: "Craft & Collage", tags: ["craft", "scissors", "cut", "paper", "handmade", "ножиці", "ручна робота"], Icon: Scissors },
+  { id: "ruler", label: "Custom Size", tags: ["size", "ruler", "measure", "custom", "розмір"], Icon: Ruler },
+  { id: "compass", label: "Architecture / Draft", tags: ["compass", "design", "draft", "geometry", "дизайн"], Icon: Compass },
+  { id: "layers", label: "Mixed Media", tags: ["layers", "texture", "oil", "acrylic", "шари"], Icon: Layers },
+  { id: "shapes", label: "Abstract Art", tags: ["shapes", "abstract", "modern", "geometry", "абстракція"], Icon: Shapes },
+  { id: "wand", label: "Imagination", tags: ["wand", "fantasy", "magic", "illustration", "фантазія"], Icon: Wand2 },
+  { id: "feather", label: "Calligraphy", tags: ["feather", "ink", "calligraphy", "light", "перо", "каліграфія"], Icon: Feather },
+  { id: "camera", label: "Photo to Painting", tags: ["camera", "photo", "portrait", "reference", "фото", "портрет"], Icon: Camera },
+
+  // Nature, Home & Lifestyle
+  { id: "flower", label: "Floral", tags: ["flower", "floral", "nature", "botanical", "garden", "квіти", "природа"], Icon: Flower2 },
+  { id: "leaf", label: "Botanical", tags: ["leaf", "nature", "eco", "plant", "листя", "природа"], Icon: Leaf },
+  { id: "trees", label: "Landscape", tags: ["tree", "trees", "landscape", "forest", "nature", "пейзаж", "ліс"], Icon: Trees },
+  { id: "sun", label: "Bright & Warm", tags: ["sun", "light", "summer", "warm", "сонце", "літо"], Icon: Sun },
+  { id: "moon", label: "Night & Dreams", tags: ["moon", "night", "dream", "fantasy", "місяць", "ніч"], Icon: Moon },
+  { id: "home", label: "Home Decor", tags: ["home", "interior", "decor", "wall", "house", "дім", "інтер'єр"], Icon: Home },
+  { id: "lamp", label: "Interior Light", tags: ["lamp", "interior", "decor", "cozy", "інтер'єр"], Icon: Lamp },
+  { id: "music", label: "Music & Art", tags: ["music", "sound", "creative", "музика"], Icon: Music },
+  { id: "coffee", label: "Art & Coffee", tags: ["coffee", "workshop", "relax", "party", "кава", "майстер-клас"], Icon: Coffee },
+
+  // Exhibitions, Orders & Delivery
+  { id: "award", label: "Exhibition", tags: ["award", "exhibition", "certificate", "виставка"], Icon: Award },
+  { id: "medal", label: "Masterclass", tags: ["medal", "master", "pro", "майстер"], Icon: Medal },
+  { id: "trophy", label: "Competition", tags: ["trophy", "win", "contest", "конкурс"], Icon: Trophy },
+  { id: "globe", label: "Worldwide", tags: ["globe", "world", "international", "shipping", "світ", "доставка"], Icon: Globe },
+  { id: "mappin", label: "Local Studio", tags: ["map", "location", "studio", "halifax", "локація"], Icon: MapPin },
+  { id: "calendar", label: "Schedule", tags: ["calendar", "date", "booking", "schedule", "розклад"], Icon: Calendar },
+  { id: "clock", label: "Time & Sessions", tags: ["clock", "time", "hours", "час"], Icon: Clock },
+  { id: "mail", label: "Inquiry", tags: ["mail", "email", "contact", "пошта"], Icon: Mail },
+  { id: "message", label: "Consultation", tags: ["message", "chat", "talk", "consult", "консультація"], Icon: MessageCircle },
+  { id: "bag", label: "Shop & Prints", tags: ["shop", "store", "buy", "prints", "магазин"], Icon: ShoppingBag },
+  { id: "tag", label: "Pricing", tags: ["tag", "price", "offer", "ціна"], Icon: Tag },
+  { id: "package", label: "Art Kits", tags: ["package", "box", "kit", "paint by numbers", "набір"], Icon: Package },
+  { id: "truck", label: "Delivery", tags: ["truck", "delivery", "shipping", "доставка"], Icon: Truck },
+  { id: "check", label: "Guaranteed", tags: ["check", "quality", "verified", "якість"], Icon: CheckCircle2 },
+];
+
+export const DEFAULT_QUICK_ICON_IDS = [
+  "paintbrush",
+  "pentool",
+  "palette",
+  "frame",
+  "book",
+  "pencil",
+  "brush",
+  "canvas",
+];
+
+const ICON_MAP = new Map<string, LucideIcon>(
+  SERVICE_ICON_CATALOG.map((item) => [item.id, item.Icon]),
+);
 
 export function ServiceIcon({
   icon,
   size = 36,
   className = "",
 }: {
-  icon: ServiceIconKey;
+  icon: string;
   size?: number;
   className?: string;
 }) {
-  switch (icon) {
-    case "pentool":
-      return <PenTool size={size} className={className} />;
-    case "palette":
-      return <Palette size={size} className={className} />;
-    case "frame":
-      return <Frame size={size} className={className} />;
-    case "book":
-      return <BookOpen size={size} className={className} />;
-    case "pencil":
-      return <Pencil size={size} className={className} />;
-    case "brush":
-      return <Brush size={size} className={className} />;
-    case "canvas":
-      return <ImageIcon size={size} className={className} />;
-    case "paintbrush":
-    default:
-      return <Paintbrush size={size} className={className} />;
-  }
+  const IconComp = ICON_MAP.get(icon) || Paintbrush;
+  return <IconComp size={size} className={className} />;
 }
 
 export interface ResolvedServiceCardData {
   id: string;
-  icon: ServiceIconKey;
-  custom_icon_url?: string | null;
+  icon: string;
   title: string;
   description: string;
   slides: ServiceSlideImage[];
@@ -169,17 +282,8 @@ export function ServiceFlipCard({
                   : ""
               }`}
             >
-              <div className="w-20 h-20 rounded-full bg-primary/12 text-primary border border-primary/20 flex items-center justify-center shadow-inner transition-transform duration-300 group-hover:scale-110 overflow-hidden p-4">
-                {service.custom_icon_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={service.custom_icon_url}
-                    alt={`${service.title} icon`}
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <ServiceIcon icon={service.icon} size={36} />
-                )}
+              <div className="w-20 h-20 rounded-full bg-primary/12 text-primary border border-primary/20 flex items-center justify-center shadow-inner transition-transform duration-300 group-hover:scale-110">
+                <ServiceIcon icon={service.icon} size={36} />
               </div>
             </div>
           </div>
@@ -224,7 +328,6 @@ export function ServiceFlipCard({
 
         {/* BACK FACE: WORK PHOTO CAROUSEL */}
         <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)] rounded-2xl bg-card text-card-foreground border border-border shadow-2xl overflow-hidden flex flex-col">
-          {/* Top bar */}
           <div className="shrink-0 flex items-center justify-between px-4 py-2.5 border-b border-border bg-muted/40">
             <span className="text-xs font-bold text-foreground truncate pr-2">
               {service.title}
@@ -241,7 +344,6 @@ export function ServiceFlipCard({
             </button>
           </div>
 
-          {/* Slideshow viewport */}
           <div className="relative flex-1 bg-muted/30 flex items-center justify-center overflow-hidden">
             {slides.length > 0 ? (
               <>
