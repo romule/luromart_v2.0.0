@@ -12,8 +12,6 @@ import {
   ExternalLink,
   ChevronDown,
   Search,
-  Eye,
-  EyeOff,
   Languages,
   Home,
 } from "lucide-react";
@@ -118,8 +116,6 @@ function AdminMainPageEditorInner({
   );
   const [showSeo, setShowSeo] = useState(false);
 
-  // Visual guide state
-  const [showGuides, setShowGuides] = useState(true);
   const [activeZone, setActiveZone] = useState<MainZoneKey | null>(null);
 
   const [preparedImage, setPreparedImage] = useState<PreparedImage | null>(
@@ -396,20 +392,10 @@ function AdminMainPageEditorInner({
       {/* TOP HEADER BAR WITH ACTION BUTTONS */}
       <div className="shrink-0 flex flex-wrap items-center justify-between pb-4 border-b border-border gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="text-primary">
-            <Home size={16} className="shrink-0" />
-          </span>
-          <div>
-            <h2 className="font-bold text-xl text-foreground leading-tight">
-              {tAdmin.websitePages.main}
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {tAdmin.websitePages.publicRoute}{" "}
-              <code className="px-1.5 py-0.5 rounded bg-muted text-foreground font-mono text-[11px]">
-                /
-              </code>
-            </p>
-          </div>
+          <Home size={18} className="text-primary shrink-0" />
+          <h2 className="font-bold text-xl text-foreground leading-none">
+            {tAdmin.websitePages.main}
+          </h2>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -442,26 +428,10 @@ function AdminMainPageEditorInner({
       <div className="flex flex-col flex-1 min-h-0 gap-5 overflow-y-auto pr-1 pb-2">
       {/* LIVE MINI-PREVIEW */}
       <div className="shrink-0 space-y-2">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              {m.livePreview} ({PUBLIC_LOCALE_META[editLocale].short})
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowGuides((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
-                showGuides
-                  ? "bg-primary/15 text-primary border-primary/30"
-                  : "bg-muted text-muted-foreground border-border hover:text-foreground"
-              }`}
-            >
-              {showGuides ? <Eye size={12} /> : <EyeOff size={12} />}
-              {showGuides
-                ? tAdmin.common.colorGuidesOn
-                : tAdmin.common.colorGuidesOff}
-            </button>
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            {m.livePreview}
+          </p>
           <a
             href="/"
             target="_blank"
@@ -490,23 +460,17 @@ function AdminMainPageEditorInner({
           <div className="relative z-10 text-center px-6 flex flex-col items-center max-w-2xl gap-4">
             {/* MAIN HEADER PREVIEW ZONE */}
             <div className="relative pt-3">
-              {showGuides && (
-                <span
+              <span
                   className={`absolute -top-1.5 left-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.title.style.tab}`}
                 >
                   {MAIN_ZONES.title.name}
                 </span>
-              )}
               <div
-                className={`rounded-xl px-3 py-1 transition-all duration-200 ${
-                  showGuides
-                    ? `border-2 ${MAIN_ZONES.title.style.previewBorder} ${
+                className={`rounded-xl px-3 py-1 transition-all duration-200 border-2 ${MAIN_ZONES.title.style.previewBorder} ${
                         activeZone === "title"
                           ? MAIN_ZONES.title.style.previewActive
                           : ""
-                      }`
-                    : ""
-                }`}
+                      }`}
               >
                 <h3 className="text-2xl sm:text-4xl font-extrabold text-white drop-shadow-xl font-serif tracking-tight">
                   {currentFields.title ||
@@ -518,23 +482,17 @@ function AdminMainPageEditorInner({
 
             {/* SUB-HEADER PREVIEW ZONE */}
             <div className="relative pt-3">
-              {showGuides && (
-                <span
+              <span
                   className={`absolute -top-1.5 left-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.subtitle.style.tab}`}
                 >
                   {MAIN_ZONES.subtitle.name}
                 </span>
-              )}
               <div
-                className={`rounded-xl px-3 py-1 transition-all duration-200 ${
-                  showGuides
-                    ? `border-2 ${MAIN_ZONES.subtitle.style.previewBorder} ${
+                className={`rounded-xl px-3 py-1 transition-all duration-200 border-2 ${MAIN_ZONES.subtitle.style.previewBorder} ${
                         activeZone === "subtitle"
                           ? MAIN_ZONES.subtitle.style.previewActive
                           : ""
-                      }`
-                    : ""
-                }`}
+                      }`}
               >
                 <p className="text-xs sm:text-base text-white/90 font-medium tracking-widest drop-shadow-md">
                   {currentFields.subtitle ||
@@ -546,23 +504,17 @@ function AdminMainPageEditorInner({
 
             {/* CTA BUTTON PREVIEW ZONE */}
             <div className="relative pt-3">
-              {showGuides && (
-                <span
+              <span
                   className={`absolute -top-1.5 left-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${MAIN_ZONES.cta.style.tab}`}
                 >
                   {MAIN_ZONES.cta.name}
                 </span>
-              )}
               <div
-                className={`rounded-xl p-1.5 transition-all duration-200 ${
-                  showGuides
-                    ? `border-2 ${MAIN_ZONES.cta.style.previewBorder} ${
+                className={`rounded-xl p-1.5 transition-all duration-200 border-2 ${MAIN_ZONES.cta.style.previewBorder} ${
                         activeZone === "cta"
                           ? MAIN_ZONES.cta.style.previewActive
                           : ""
-                      }`
-                    : ""
-                }`}
+                      }`}
               >
                 <span className="inline-block bg-primary text-primary-foreground px-5 py-2 rounded-full text-xs sm:text-sm font-bold shadow-lg">
                   {currentFields.cta_label ||

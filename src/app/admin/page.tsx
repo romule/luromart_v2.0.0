@@ -3,7 +3,11 @@ import { redirect } from "next/navigation";
 import AdminTabs from "@/components/AdminTabs";
 import { isAdminEmail } from "@/lib/auth";
 import { ADMIN_NOTIF_STATUSES, type AdminNotifItem } from "@/lib/notifications";
-import { normalizeAboutPageContent, normalizeMainPageContent } from "@/lib/site-content";
+import {
+  normalizeAboutPageContent,
+  normalizeMainPageContent,
+  normalizeServicesPageContent,
+} from "@/lib/site-content";
 
 export default async function AdminDashboard({
   searchParams,
@@ -28,7 +32,14 @@ export default async function AdminDashboard({
   const resolvedSearchParams = await searchParams;
   const nowMs = Date.now();
 
-  const [lessonsRes, groupClassesRes, studentsRes, mainPageRes, aboutPageRes] =
+  const [
+    lessonsRes,
+    groupClassesRes,
+    studentsRes,
+    mainPageRes,
+    aboutPageRes,
+    servicesPageRes,
+  ] =
     await Promise.all([
       supabase
         .from("lessons")
@@ -57,6 +68,11 @@ export default async function AdminDashboard({
         .select("content")
         .eq("slug", "about")
         .maybeSingle(),
+      supabase
+        .from("site_pages")
+        .select("content")
+        .eq("slug", "services")
+        .maybeSingle(),
     ]);
 
   const allLessons = lessonsRes.data || [];
@@ -64,6 +80,9 @@ export default async function AdminDashboard({
   const studentDirectory = studentsRes.data || [];
   const mainPageContent = normalizeMainPageContent(mainPageRes.data?.content);
   const aboutPageContent = normalizeAboutPageContent(aboutPageRes.data?.content);
+  const servicesPageContent = normalizeServicesPageContent(
+    servicesPageRes.data?.content,
+  );
 
   const isStudentActive = (studentRel: any) => {
     const s = Array.isArray(studentRel) ? studentRel[0] : studentRel;
@@ -181,6 +200,7 @@ export default async function AdminDashboard({
         adminNotifications={adminNotifications}
         mainPageContent={mainPageContent}
         aboutPageContent={aboutPageContent}
+        servicesPageContent={servicesPageContent}
         initialNav={resolvedSearchParams}
       />
     </div>

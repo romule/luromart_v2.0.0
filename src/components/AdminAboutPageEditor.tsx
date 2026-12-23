@@ -11,8 +11,6 @@ import {
   ExternalLink,
   ChevronDown,
   Search,
-  Eye,
-  EyeOff,
   Languages,
   UserRound,
   Trash2,
@@ -128,7 +126,6 @@ function AdminAboutPageEditorInner({
   );
   const [showSeo, setShowSeo] = useState(false);
 
-  const [showGuides, setShowGuides] = useState(true);
   const [activeZone, setActiveZone] = useState<AboutZoneKey | null>(null);
 
   const [preparedPortrait, setPreparedPortrait] =
@@ -462,20 +459,10 @@ function AdminAboutPageEditorInner({
       {/* TOP HEADER BAR WITH ACTION BUTTONS */}
       <div className="shrink-0 flex flex-wrap items-center justify-between pb-4 border-b border-border gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="text-primary">
-            <UserRound size={16} className="shrink-0" />
-          </span>
-          <div>
-            <h2 className="font-bold text-xl text-foreground leading-tight">
-              {tAdmin.websitePages.about}
-            </h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {tAdmin.websitePages.publicRoute}{" "}
-              <code className="px-1.5 py-0.5 rounded bg-muted text-foreground font-mono text-[11px]">
-                /about
-              </code>
-            </p>
-          </div>
+          <UserRound size={18} className="text-primary shrink-0" />
+          <h2 className="font-bold text-xl text-foreground leading-none">
+            {tAdmin.websitePages.about}
+          </h2>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -508,27 +495,10 @@ function AdminAboutPageEditorInner({
       <div className="flex flex-col flex-1 min-h-0 gap-5 overflow-y-auto pr-1 pb-2">
         {/* LIVE MINI-PREVIEW (2-COLUMN LAYOUT) */}
         <div className="shrink-0 space-y-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                {tAdmin.mainEditor.livePreview} (
-                {PUBLIC_LOCALE_META[editLocale].short})
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowGuides((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
-                  showGuides
-                    ? "bg-primary/15 text-primary border-primary/30"
-                    : "bg-muted text-muted-foreground border-border hover:text-foreground"
-                }`}
-              >
-                {showGuides ? <Eye size={12} /> : <EyeOff size={12} />}
-                {showGuides
-                  ? tAdmin.common.colorGuidesOn
-                  : tAdmin.common.colorGuidesOff}
-              </button>
-            </div>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {tAdmin.mainEditor.livePreview}
+            </p>
             <a
               href="/about"
               target="_blank"
@@ -565,23 +535,17 @@ function AdminAboutPageEditorInner({
                 }`}
               >
                 <div className="relative pt-3">
-                  {showGuides && (
-                    <span
+                  <span
                       className={`absolute -top-1.5 left-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${ABOUT_ZONES.heading.style.tab}`}
                     >
                       {ABOUT_ZONES.heading.name}
                     </span>
-                  )}
                   <div
-                    className={`rounded-xl px-2.5 py-1 transition-all duration-200 ${
-                      showGuides
-                        ? `border-2 ${ABOUT_ZONES.heading.style.previewBorder} ${
+                    className={`rounded-xl px-2.5 py-1 transition-all duration-200 border-2 ${ABOUT_ZONES.heading.style.previewBorder} ${
                             activeZone === "heading"
                               ? ABOUT_ZONES.heading.style.previewActive
                               : ""
-                          }`
-                        : ""
-                    }`}
+                          }`}
                   >
                     <h3
                       className={`text-xl sm:text-2xl font-bold tracking-tight ${
@@ -596,23 +560,17 @@ function AdminAboutPageEditorInner({
                 </div>
 
                 <div className="relative pt-3">
-                  {showGuides && (
-                    <span
+                  <span
                       className={`absolute -top-1.5 right-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${ABOUT_ZONES.cta.style.tab}`}
                     >
                       {ABOUT_ZONES.cta.name}
                     </span>
-                  )}
                   <div
-                    className={`rounded-xl p-1 transition-all duration-200 ${
-                      showGuides
-                        ? `border-2 ${ABOUT_ZONES.cta.style.previewBorder} ${
+                    className={`rounded-xl p-1 transition-all duration-200 border-2 ${ABOUT_ZONES.cta.style.previewBorder} ${
                             activeZone === "cta"
                               ? ABOUT_ZONES.cta.style.previewActive
                               : ""
-                          }`
-                        : ""
-                    }`}
+                          }`}
                   >
                     <span
                       className={`inline-block px-5 py-2 rounded-lg text-xs font-bold shadow-sm ${
@@ -632,23 +590,17 @@ function AdminAboutPageEditorInner({
               {/* 2 COLUMNS: BIO LEFT + PORTRAIT RIGHT */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
                 <div className="md:col-span-7 relative pt-3">
-                  {showGuides && (
-                    <span
+                  <span
                       className={`absolute -top-1.5 left-2 z-20 px-2 py-0.5 rounded-t-md text-[9px] font-extrabold uppercase tracking-wider border-t border-x ${ABOUT_ZONES.bio.style.tab}`}
                     >
                       {ABOUT_ZONES.bio.name}
                     </span>
-                  )}
                   <div
-                    className={`rounded-xl px-3 py-2 transition-all duration-200 ${
-                      showGuides
-                        ? `border-2 ${ABOUT_ZONES.bio.style.previewBorder} ${
+                    className={`rounded-xl px-3 py-2 transition-all duration-200 border-2 ${ABOUT_ZONES.bio.style.previewBorder} ${
                             activeZone === "bio"
                               ? ABOUT_ZONES.bio.style.previewActive
                               : ""
-                          }`
-                        : ""
-                    }`}
+                          }`}
                   >
                     <p
                       className={`text-xs sm:text-sm leading-relaxed line-clamp-6 whitespace-pre-line ${

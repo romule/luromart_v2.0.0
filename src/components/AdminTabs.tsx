@@ -40,11 +40,14 @@ import AdminStudentsDirectory from "@/components/AdminStudentsDirectory";
 import AdminHomeworkDirectory from "@/components/AdminHomeworkDirectory";
 import AdminMainPageEditor from "@/components/AdminMainPageEditor";
 import AdminAboutPageEditor from "@/components/AdminAboutPageEditor";
+import AdminServicesPageEditor from "@/components/AdminServicesPageEditor";
 import {
   DEFAULT_ABOUT_PAGE_CONTENT,
   DEFAULT_MAIN_PAGE_CONTENT,
+  DEFAULT_SERVICES_PAGE_CONTENT,
   type AboutPageContent,
   type MainPageContent,
+  type ServicesPageContent,
 } from "@/lib/site-content";
 import {
   Dialog,
@@ -538,6 +541,7 @@ export default function AdminTabs({
   adminNotifications = [],
   mainPageContent = DEFAULT_MAIN_PAGE_CONTENT,
   aboutPageContent = DEFAULT_ABOUT_PAGE_CONTENT,
+  servicesPageContent = DEFAULT_SERVICES_PAGE_CONTENT,
   initialNav,
 }: {
   individualBuckets: {
@@ -557,6 +561,7 @@ export default function AdminTabs({
   adminNotifications?: AdminNotifItem[];
   mainPageContent?: MainPageContent;
   aboutPageContent?: AboutPageContent;
+  servicesPageContent?: ServicesPageContent;
   initialNav?: {
     pillar?: string;
     section?: string;
@@ -841,22 +846,22 @@ export default function AdminTabs({
         );
       }
 
+      if (websitePage === "services") {
+        return (
+          <div className="flex flex-col flex-1 min-h-0 animate-in fade-in duration-200">
+            <AdminServicesPageEditor initialContent={servicesPageContent} />
+          </div>
+        );
+      }
+
       return (
         <div className="flex flex-col flex-1 min-h-0 gap-5 animate-in fade-in duration-200">
           <div className="shrink-0 flex items-center justify-between pb-4 border-b border-border gap-3">
             <div className="flex items-center gap-2.5">
               <span className="text-primary">{activePageMeta.icon}</span>
-              <div>
-                <h2 className="font-bold text-xl text-foreground leading-tight">
-                  {tAdmin.websitePages[activePageMeta.id]}
-                </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {tAdmin.websitePages.publicRoute}{" "}
-                  <code className="px-1.5 py-0.5 rounded bg-muted text-foreground font-mono text-[11px]">
-                    {activePageMeta.route}
-                  </code>
-                </p>
-              </div>
+              <h2 className="font-bold text-xl text-foreground leading-none">
+                {tAdmin.websitePages[activePageMeta.id]}
+              </h2>
             </div>
           </div>
 

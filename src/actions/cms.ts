@@ -5,8 +5,10 @@ import { requireAdmin } from "@/lib/auth";
 import {
   normalizeAboutPageContent,
   normalizeMainPageContent,
+  normalizeServicesPageContent,
   type AboutPageContent,
   type MainPageContent,
+  type ServicesPageContent,
 } from "@/lib/site-content";
 
 export async function saveMainPageContentAction(
@@ -170,6 +172,124 @@ export async function saveAboutPageContentAction(
   }
 
   revalidatePath("/about");
+  revalidatePath("/admin");
+  return { success: true, content: normalized };
+}
+
+export async function saveServicesPageContentAction(
+  payload: Partial<ServicesPageContent>,
+) {
+  const { supabase, error: authError } = await requireAdmin();
+  if (authError) return { error: authError };
+
+  const normalized = normalizeServicesPageContent(payload);
+
+  if (normalized.services.length === 0) {
+    return { error: "Please keep at least one service card." };
+  }
+  if (normalized.services.length > 24) {
+    return { error: "You can add up to 24 services." };
+  }
+
+  for (const svc of normalized.services) {
+    if (svc.translations.en.title.length > 80) {
+      return { error: "Service titles must be 80 characters or fewer." };
+    }
+    if (svc.translations.en.description.length > 600) {
+      return { error: "Service descriptions must be 600 characters or fewer." };
+    }
+    if (svc.slides.length > 3) {
+      return { error: "Each service can have at most 3 photos." };
+    }
+    if (svc.custom_icon_url) {
+      try {
+        const parsedIconUrl = new URL(svc.custom_icon_url);
+        if (parsedIconUrl.protocol !== "https:") {
+          return { error: "Custom icon URL must use HTTPS." };
+        }
+      } catch {
+        return { error: "Invalid custom icon URL." };
+      }
+    }
+    if (
+      svc.custom_icon_path &&
+      !svc.custom_icon_path.startsWith("services/icons/")
+    ) {
+      return { error: "Invalid custom icon storage path." };
+    }
+    for (const slide of svc.slides) {
+      try {
+        const parsedUrl = new URL(slide.url);
+        if (parsedUrl.protocol !== "https:") {
+          return { error: "Slide image URLs must use HTTPS." };
+        }
+      } catch {
+        return { error: "Invalid slide image URL." };
+      }
+      if (slide.path && !slide.path.startsWith("services/")) {
+        return { error: "Invalid slide storage path." };
+      }
+    }
+  }
+
+  // Read existing slide paths so removed images are cleaned up from Storage
+  const { data: existingRow } = await supabase
+    .from("site_pages")
+    .select("content")
+    .eq("slug", "services")
+    .maybeSingle();
+
+  const oldNormalized = existingRow?.content
+    ? normalizeServicesPageContent(existingRow.content)
+    : null;
+
+  const oldPaths = new Set<string>();
+  if (oldNormalized) {
+    for (const svc of oldNormalized.services) {
+      if (svc.custom_icon_path) oldPaths.add(svc.custom_icon_path);
+      for (const slide of svc.slides) {
+        if (slide.path) oldPaths.add(slide.path);
+      }
+    }
+  }
+
+  const nextPaths = new Set<string>();
+  for (const svc of normalized.services) {
+    if (svc.custom_icon_path) nextPaths.add(svc.custom_icon_path);
+    for (const slide of svc.slides) {
+      if (slide.path) nextPaths.add(slide.path);
+    }
+  }
+
+  const { error: upsertError } = await supabase.from("site_pages").upsert(
+    {
+      slug: "services",
+      content: normalized,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "slug" },
+  );
+
+  if (upsertError) {
+    return {
+      error: upsertError.message || "Failed to save Services page settings.",
+    };
+  }
+
+  const pathsToRemove = Array.from(oldPaths).filter((p) => !nextPaths.has(p));
+  if (pathsToRemove.length > 0) {
+    const { error: removeError } = await supabase.storage
+      .from("site-media")
+      .remove(pathsToRemove);
+    if (removeError) {
+      console.error(
+        "[saveServicesPageContentAction cleanup]",
+        removeError.message,
+      );
+    }
+  }
+
+  revalidatePath("/services");
   revalidatePath("/admin");
   return { success: true, content: normalized };
 }

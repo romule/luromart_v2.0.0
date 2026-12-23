@@ -369,3 +369,396 @@ export function getObjectPosition(focal: FocalPoint): string {
   if (focal === "bottom") return "center bottom";
   return "center center";
 }
+
+export type ServiceIconKey =
+  | "paintbrush"
+  | "pentool"
+  | "palette"
+  | "frame"
+  | "book"
+  | "pencil"
+  | "brush"
+  | "canvas";
+
+export type ServicesBgTheme =
+  | "primary"
+  | "background"
+  | "secondary"
+  | "accent"
+  | "muted"
+  | "wine"
+  | "charcoal"
+  | "slate"
+  | "cream";
+
+export const ALLOWED_SERVICES_BG_THEMES: ServicesBgTheme[] = [
+  "primary",
+  "background",
+  "secondary",
+  "accent",
+  "muted",
+  "wine",
+  "charcoal",
+  "slate",
+  "cream",
+];
+
+export const MAX_SERVICE_SLIDES = 3;
+
+export const ALLOWED_SERVICE_ICONS: ServiceIconKey[] = [
+  "paintbrush",
+  "pentool",
+  "palette",
+  "frame",
+  "book",
+  "pencil",
+  "brush",
+  "canvas",
+];
+
+export interface ServiceSlideImage {
+  id: string;
+  url: string;
+  path: string;
+}
+
+export interface ServiceItemLocalized {
+  title: string;
+  description: string;
+}
+
+export interface ServiceItem {
+  id: string;
+  icon: ServiceIconKey;
+  custom_icon_url?: string | null;
+  custom_icon_path?: string | null;
+  slides: ServiceSlideImage[];
+  translations: Record<PublicLocale, ServiceItemLocalized>;
+}
+
+export interface ServicesPageLocalizedFields {
+  eyebrow: string;
+  heading: string;
+  cta_prompt: string;
+  cta_label: string;
+  seo_title: string;
+  seo_description: string;
+}
+
+export interface ServicesPageContent extends ServicesPageLocalizedFields {
+  cta_href: string;
+  bg_theme: ServicesBgTheme;
+  services: ServiceItem[];
+  translations: Record<PublicLocale, ServicesPageLocalizedFields>;
+}
+
+const DEFAULT_SERVICES_PAGE_TRANSLATIONS: Record<
+  PublicLocale,
+  ServicesPageLocalizedFields
+> = {
+  en: {
+    eyebrow: "Services",
+    heading: "For you",
+    cta_prompt: "...In that case, I invite you to contact me!",
+    cta_label: "CONTACT ME!",
+    seo_title: "",
+    seo_description: "",
+  },
+  uk: {
+    eyebrow: "Послуги",
+    heading: "Для вас",
+    cta_prompt: "...У такому разі запрошую зв'язатися зі мною!",
+    cta_label: "ЗВ'ЯЗАТИСЯ!",
+    seo_title: "",
+    seo_description: "",
+  },
+  pl: {
+    eyebrow: "Usługi",
+    heading: "Dla Ciebie",
+    cta_prompt: "...W takim razie zapraszam do kontaktu!",
+    cta_label: "SKONTAKTUJ SIĘ!",
+    seo_title: "",
+    seo_description: "",
+  },
+  ru: {
+    eyebrow: "Услуги",
+    heading: "Для вас",
+    cta_prompt: "...В таком случае приглашаю связаться со мной!",
+    cta_label: "СВЯЗАТЬСЯ!",
+    seo_title: "",
+    seo_description: "",
+  },
+};
+
+export const DEFAULT_SERVICE_ITEMS: ServiceItem[] = [
+  {
+    id: "service-painting",
+    icon: "paintbrush",
+    slides: [],
+    translations: {
+      en: {
+        title: "Painting",
+        description:
+          "A picture? Or maybe a custom portrait? How about one for the whole family? Or a painting that will fit into your home? I will paint anything you desire!",
+      },
+      uk: {
+        title: "Живопис",
+        description:
+          "Картина? Або, можливо, портрет на замовлення? Як щодо сімейного портрета? Чи картини, що ідеально доповнить ваш інтер'єр? Я напишу все, що ви побажаєте!",
+      },
+      pl: {
+        title: "Malarstwo",
+        description:
+          "Obraz? A może portret na zamówienie? Co powiesz na portret całej rodziny? Albo obraz idealnie dopasowany do Twojego wnętrza? Namaluję wszystko, czego zapragniesz!",
+      },
+      ru: {
+        title: "Живопись",
+        description:
+          "Картина? Или, может быть, портрет на заказ? Как насчёт портрета для всей семьи? Или картины, которая идеально впишется в ваш дом? Я напишу всё, что вы пожелаете!",
+      },
+    },
+  },
+  {
+    id: "service-illustration",
+    icon: "pentool",
+    slides: [],
+    translations: {
+      en: {
+        title: "Illustration",
+        description:
+          "If you have something you'd like to transfer from the world of imagination onto a piece of paper.",
+      },
+      uk: {
+        title: "Ілюстрація",
+        description:
+          "Якщо у вас є ідея, яку ви хочете перенести зі світу уяви на аркуш паперу.",
+      },
+      pl: {
+        title: "Ilustracja",
+        description:
+          "Jeśli masz coś, co chciałbyś przenieść ze świata wyobraźni na kartkę papieru.",
+      },
+      ru: {
+        title: "Иллюстрация",
+        description:
+          "Если у вас есть идея, которую вы хотите перенести из мира воображения на лист бумаги.",
+      },
+    },
+  },
+];
+
+export const DEFAULT_SERVICES_PAGE_CONTENT: ServicesPageContent = {
+  ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.en,
+  cta_href: "/contacts",
+  bg_theme: "primary",
+  services: DEFAULT_SERVICE_ITEMS.map((item) => ({
+    ...item,
+    slides: [...item.slides],
+    translations: {
+      en: { ...item.translations.en },
+      uk: { ...item.translations.uk },
+      pl: { ...item.translations.pl },
+      ru: { ...item.translations.ru },
+    },
+  })),
+  translations: {
+    en: { ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.en },
+    uk: { ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.uk },
+    pl: { ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.pl },
+    ru: { ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.ru },
+  },
+};
+
+function sanitizeServicesPageFields(
+  raw: unknown,
+  fallback: ServicesPageLocalizedFields,
+): ServicesPageLocalizedFields {
+  const obj =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const pick = (key: keyof ServicesPageLocalizedFields) =>
+    typeof obj[key] === "string" && (obj[key] as string).trim()
+      ? (obj[key] as string).trim()
+      : fallback[key];
+
+  return {
+    eyebrow: pick("eyebrow"),
+    heading: pick("heading"),
+    cta_prompt: pick("cta_prompt"),
+    cta_label: pick("cta_label"),
+    seo_title: typeof obj.seo_title === "string" ? obj.seo_title.trim() : "",
+    seo_description:
+      typeof obj.seo_description === "string"
+        ? obj.seo_description.trim()
+        : "",
+  };
+}
+
+function sanitizeServiceItem(raw: unknown, index: number): ServiceItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  const id =
+    typeof obj.id === "string" && obj.id.trim()
+      ? obj.id.trim()
+      : `service-${index + 1}`;
+
+  const rawIcon = typeof obj.icon === "string" ? obj.icon : "paintbrush";
+  const icon: ServiceIconKey = ALLOWED_SERVICE_ICONS.includes(
+    rawIcon as ServiceIconKey,
+  )
+    ? (rawIcon as ServiceIconKey)
+    : "paintbrush";
+
+  const rawSlides = Array.isArray(obj.slides) ? obj.slides : [];
+  const slides: ServiceSlideImage[] = rawSlides
+    .map((s, sIdx) => {
+      if (!s || typeof s !== "object") return null;
+      const so = s as Record<string, unknown>;
+      const url = typeof so.url === "string" ? so.url.trim() : "";
+      const path = typeof so.path === "string" ? so.path.trim() : "";
+      if (!url) return null;
+      return {
+        id:
+          typeof so.id === "string" && so.id.trim()
+            ? so.id.trim()
+            : `slide-${sIdx + 1}`,
+        url,
+        path,
+      };
+    })
+    .filter((s): s is ServiceSlideImage => s !== null)
+    .slice(0, MAX_SERVICE_SLIDES);
+
+  const rawTranslations =
+    obj.translations && typeof obj.translations === "object"
+      ? (obj.translations as Record<string, unknown>)
+      : {};
+
+  const enRaw =
+    rawTranslations.en && typeof rawTranslations.en === "object"
+      ? (rawTranslations.en as Record<string, unknown>)
+      : {};
+  const enTitle =
+    typeof enRaw.title === "string" && enRaw.title.trim()
+      ? enRaw.title.trim()
+      : "New Service";
+  const enDesc =
+    typeof enRaw.description === "string" ? enRaw.description.trim() : "";
+
+  const translations = {} as Record<PublicLocale, ServiceItemLocalized>;
+  for (const loc of PUBLIC_LOCALES) {
+    const locObj =
+      rawTranslations[loc] && typeof rawTranslations[loc] === "object"
+        ? (rawTranslations[loc] as Record<string, unknown>)
+        : {};
+    translations[loc] = {
+      title:
+        typeof locObj.title === "string" && locObj.title.trim()
+          ? locObj.title.trim()
+          : loc === "en"
+            ? enTitle
+            : "",
+      description:
+        typeof locObj.description === "string"
+          ? locObj.description.trim()
+          : loc === "en"
+            ? enDesc
+            : "",
+    };
+  }
+
+  const custom_icon_url =
+    typeof obj.custom_icon_url === "string" && obj.custom_icon_url.trim()
+      ? obj.custom_icon_url.trim()
+      : null;
+  const custom_icon_path =
+    typeof obj.custom_icon_path === "string" && obj.custom_icon_path.trim()
+      ? obj.custom_icon_path.trim()
+      : null;
+
+  return { id, icon, custom_icon_url, custom_icon_path, slides, translations };
+}
+
+export function normalizeServicesPageContent(
+  raw?: unknown,
+): ServicesPageContent {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+
+  const allowedHrefs = new Set<string>(ALLOWED_CTA_ROUTES.map((r) => r.href));
+  const rawHref = typeof data.cta_href === "string" ? data.cta_href.trim() : "";
+
+  const rawTranslations =
+    data.translations && typeof data.translations === "object"
+      ? (data.translations as Record<string, unknown>)
+      : {};
+
+  const translations = {} as Record<PublicLocale, ServicesPageLocalizedFields>;
+  for (const loc of PUBLIC_LOCALES) {
+    translations[loc] = sanitizeServicesPageFields(
+      rawTranslations[loc],
+      DEFAULT_SERVICES_PAGE_TRANSLATIONS[loc],
+    );
+  }
+
+  let services: ServiceItem[];
+  if (Array.isArray(data.services)) {
+    const parsed = data.services
+      .map((item, idx) => sanitizeServiceItem(item, idx))
+      .filter((item): item is ServiceItem => item !== null);
+    services =
+      parsed.length > 0 ? parsed : DEFAULT_SERVICES_PAGE_CONTENT.services;
+  } else {
+    services = DEFAULT_SERVICES_PAGE_CONTENT.services;
+  }
+
+  const rawBgTheme =
+    typeof data.bg_theme === "string" ? data.bg_theme.trim() : "primary";
+  const bg_theme: ServicesBgTheme = ALLOWED_SERVICES_BG_THEMES.includes(
+    rawBgTheme as ServicesBgTheme,
+  )
+    ? (rawBgTheme as ServicesBgTheme)
+    : "primary";
+
+  return {
+    ...translations.en,
+    cta_href: allowedHrefs.has(rawHref)
+      ? rawHref
+      : DEFAULT_SERVICES_PAGE_CONTENT.cta_href,
+    bg_theme,
+    services,
+    translations,
+  };
+}
+
+export function resolveServicesPageLocale(
+  content: ServicesPageContent,
+  locale: PublicLocale,
+): ServicesPageLocalizedFields {
+  const en = content.translations.en;
+  const target = content.translations[locale];
+  if (!target || locale === "en") return en;
+
+  return {
+    eyebrow: target.eyebrow || en.eyebrow,
+    heading: target.heading || en.heading,
+    cta_prompt: target.cta_prompt || en.cta_prompt,
+    cta_label: target.cta_label || en.cta_label,
+    seo_title: target.seo_title || en.seo_title,
+    seo_description: target.seo_description || en.seo_description,
+  };
+}
+
+export function resolveServiceItemLocale(
+  item: ServiceItem,
+  locale: PublicLocale,
+): ServiceItemLocalized {
+  const en = item.translations.en;
+  const target = item.translations[locale];
+  if (!target || locale === "en") return en;
+
+  return {
+    title: target.title || en.title,
+    description: target.description || en.description,
+  };
+}
