@@ -2,9 +2,13 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 function isAdminEmail(email?: string | null): boolean {
-  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  if (!adminEmail || !email) return false;
-  return email.trim().toLowerCase() === adminEmail;
+  const raw = process.env.ADMIN_EMAIL;
+  if (!raw || !email) return false;
+  const allowed = raw
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return allowed.includes(email.trim().toLowerCase());
 }
 
 export async function proxy(request: NextRequest) {

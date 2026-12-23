@@ -1,48 +1,122 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Paintbrush, PenTool } from "lucide-react";
+import { createClient } from "@/utils/supabase/server";
+import { getPublicLocale } from "@/i18n/server";
+import type { PublicLocale } from "@/i18n/config";
+import {
+  normalizeServicesPageContent,
+  resolveServiceItemLocale,
+  resolveServicesPageLocale,
+  SERVICES_BG_SHADE_MAP,
+  type ServicesPageContent,
+} from "@/lib/site-content";
+import ServicesGridClient from "@/components/ServicesGridClient";
 
-export default function ServicesPage() {
+const CARD_UI_TEXT: Record<
+  PublicLocale,
+  { tapHint: string; backLabel: string; emptySlidesLabel: string }
+> = {
+  en: {
+    tapHint: "Click to see examples",
+    backLabel: "Back",
+    emptySlidesLabel: "Work examples coming soon",
+  },
+  uk: {
+    tapHint: "Натисніть, щоб переглянути роботи",
+    backLabel: "Назад",
+    emptySlidesLabel: "Приклади робіт незабаром",
+  },
+  pl: {
+    tapHint: "Kliknij, aby zobaczyć przykłady",
+    backLabel: "Wróć",
+    emptySlidesLabel: "Przykłady prac już wkrótce",
+  },
+  ru: {
+    tapHint: "Нажмите, чтобы посмотреть работы",
+    backLabel: "Назад",
+    emptySlidesLabel: "Примеры работ скоро появятся",
+  },
+};
+
+async function getServicesPageContent(): Promise<ServicesPageContent> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("site_pages")
+    .select("content")
+    .eq("slug", "services")
+    .maybeSingle();
+
+  return normalizeServicesPageContent(data?.content);
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const [content, locale] = await Promise.all([
+    getServicesPageContent(),
+    getPublicLocale(),
+  ]);
+  const text = resolveServicesPageLocale(content, locale);
+
+  const title = text.seo_title || `${text.eyebrow} — Luromart Studio`;
+  const description =
+    text.seo_description ||
+    content.services
+      .map((s) => resolveServiceItemLocale(s, locale).title)
+      .join(", ");
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+    },
+  };
+}
+
+export default async function ServicesPage() {
+  const [content, locale] = await Promise.all([
+    getServicesPageContent(),
+    getPublicLocale(),
+  ]);
+  const text = resolveServicesPageLocale(content, locale);
+  const ui = CARD_UI_TEXT[locale] || CARD_UI_TEXT.en;
+
+  const resolvedServices = content.services.map((svc) => {
+    const loc = resolveServiceItemLocale(svc, locale);
+    return {
+      id: svc.id,
+      icon: svc.icon,
+      custom_icon_url: svc.custom_icon_url,
+      title: loc.title,
+      description: loc.description,
+      slides: svc.slides,
+    };
+  });
+
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-4rem)] w-full bg-primary text-primary-foreground px-4 py-12">
-      <div className="max-w-6xl mx-auto text-center">
+    <div className={`flex flex-col items-center justify-center min-h-[calc(100vh-4rem)] w-full px-4 sm:px-6 lg:px-8 py-14 transition-colors ${(SERVICES_BG_SHADE_MAP[content.bg_theme] || SERVICES_BG_SHADE_MAP["berry-2"]).pageClass}`}>
+      <div className="w-full max-w-6xl mx-auto text-center flex flex-col items-center">
         <p className="text-sm font-bold tracking-widest uppercase mb-2 opacity-80">
-          Services
+          {text.eyebrow}
         </p>
-        <h2 className="text-4xl md:text-5xl font-bold mb-16">For you</h2>
+        <h1 className="text-4xl md:text-5xl font-bold mb-14">{text.heading}</h1>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-24 mb-16 px-4 md:px-12">
-          <div className="flex flex-col items-center">
-            <div className="w-24 h-24 bg-background rounded-full flex items-center justify-center text-primary shadow-xl mb-6">
-              <Paintbrush size={40} />
-            </div>
-            <h3 className="text-2xl font-bold mb-4">Painting</h3>
-            <p className="opacity-90 leading-relaxed">
-              A picture? Or maybe a custom portrait? How about one for the whole
-              family? Or a painting that will fit into your home? I will paint
-              anything you desire!
-            </p>
-          </div>
-          <div className="flex flex-col items-center">
-            <div className="w-24 h-24 bg-background rounded-full flex items-center justify-center text-primary shadow-xl mb-6">
-              <PenTool size={40} />
-            </div>
-            <h3 className="text-2xl font-bold mb-4">Illustration</h3>
-            <p className="opacity-90 leading-relaxed">
-              If you have something you'd like to transfer from the world of
-              imagination onto a piece of paper.
-            </p>
-          </div>
-        </div>
+        <ServicesGridClient
+          services={resolvedServices}
+          tapHint={ui.tapHint}
+          backLabel={ui.backLabel}
+          emptySlidesLabel={ui.emptySlidesLabel}
+        />
 
-        <div className="flex flex-col items-center mt-8">
+        <div className="flex flex-col items-center mt-14">
           <p className="text-lg font-bold uppercase tracking-widest mb-6">
-            ...In that case, I invite you to contact me!
+            {text.cta_prompt}
           </p>
           <Link
-            href="/contacts"
+            href={content.cta_href}
             className="bg-accent text-accent-foreground px-8 py-3 rounded-lg font-bold shadow-lg hover:brightness-110 transition-all"
           >
-            CONTACT ME!
+            {text.cta_label}
           </Link>
         </div>
       </div>

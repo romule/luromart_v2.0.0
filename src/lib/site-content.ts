@@ -369,3 +369,601 @@ export function getObjectPosition(focal: FocalPoint): string {
   if (focal === "bottom") return "center bottom";
   return "center center";
 }
+
+export type ServiceIconKey =
+  | "paintbrush"
+  | "pentool"
+  | "palette"
+  | "frame"
+  | "book"
+  | "pencil"
+  | "brush"
+  | "canvas";
+
+export type ServicesBgFamilyId = "berry" | "plum" | "sage" | "sand";
+
+export type ServicesBgTheme =
+  | "berry-1"
+  | "berry-2"
+  | "berry-3"
+  | "berry-4"
+  | "plum-1"
+  | "plum-2"
+  | "plum-3"
+  | "plum-4"
+  | "sage-1"
+  | "sage-2"
+  | "sage-3"
+  | "sage-4"
+  | "sand-1"
+  | "sand-2"
+  | "sand-3"
+  | "sand-4";
+
+export interface ServicesBgShadeOption {
+  id: ServicesBgTheme;
+  label: string;
+  labelUk: string;
+  /** Tailwind classes applied to both the live /services page and CMS preview */
+  pageClass: string;
+  /** Swatch classes reflecting light + dark mode */
+  swatchClass: string;
+}
+
+export interface ServicesBgFamily {
+  id: ServicesBgFamilyId;
+  label: string;
+  labelUk: string;
+  swatchClass: string;
+  shades: ServicesBgShadeOption[];
+}
+
+/**
+ * 4 Luromart palette color families × 4 distinct theme-aware shades.
+ * Every shade is chosen to contrast with both `bg-card` (#fff / #4d2d52)
+ * and the CTA button `bg-accent` (#ffcf9c / #9a4c95) in light and dark mode.
+ */
+export const SERVICES_BG_FAMILIES: ServicesBgFamily[] = [
+  {
+    id: "berry",
+    label: "Berry",
+    labelUk: "Ягідний",
+    swatchClass: "bg-[#ca054d] dark:bg-[#5c0d2c]",
+    shades: [
+      {
+        id: "berry-1",
+        label: "Blush Rose",
+        labelUk: "Ніжна троянда",
+        pageClass:
+          "bg-[#f9dce6] text-[#3b1c32] dark:bg-[#2d1222] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#f9dce6] dark:bg-[#2d1222]",
+      },
+      {
+        id: "berry-2",
+        label: "Studio Berry",
+        labelUk: "Студійний ягідний",
+        pageClass:
+          "bg-[#ca054d] text-white dark:bg-[#5c0d2c] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#ca054d] dark:bg-[#5c0d2c]",
+      },
+      {
+        id: "berry-3",
+        label: "Deep Burgundy",
+        labelUk: "Глибокий бордо",
+        pageClass:
+          "bg-[#8c0c3c] text-white dark:bg-[#3f0920] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#8c0c3c] dark:bg-[#3f0920]",
+      },
+      {
+        id: "berry-4",
+        label: "Dark Wine",
+        labelUk: "Темне вино",
+        pageClass:
+          "bg-[#4a0823] text-white dark:bg-[#1e0814] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#4a0823] dark:bg-[#1e0814]",
+      },
+    ],
+  },
+  {
+    id: "plum",
+    label: "Plum",
+    labelUk: "Сливовий",
+    swatchClass: "bg-[#3b1c32] dark:bg-[#1d1a31]",
+    shades: [
+      {
+        id: "plum-1",
+        label: "Soft Lilac",
+        labelUk: "Світлий бузок",
+        pageClass:
+          "bg-[#ece4f2] text-[#3b1c32] dark:bg-[#1d1a31] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#ece4f2] dark:bg-[#1d1a31]",
+      },
+      {
+        id: "plum-2",
+        label: "Dusty Mauve",
+        labelUk: "Припилена слива",
+        pageClass:
+          "bg-[#6b3a5e] text-white dark:bg-[#2a1f3d] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#6b3a5e] dark:bg-[#2a1f3d]",
+      },
+      {
+        id: "plum-3",
+        label: "Royal Plum",
+        labelUk: "Королівська слива",
+        pageClass:
+          "bg-[#3b1c32] text-white dark:bg-[#141122] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#3b1c32] dark:bg-[#141122]",
+      },
+      {
+        id: "plum-4",
+        label: "Midnight Indigo",
+        labelUk: "Опівнічний індиго",
+        pageClass:
+          "bg-[#210f1d] text-white dark:bg-[#0d0a17] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#210f1d] dark:bg-[#0d0a17]",
+      },
+    ],
+  },
+  {
+    id: "sage",
+    label: "Sage",
+    labelUk: "Шавлія",
+    swatchClass: "bg-[#a4d4b4] dark:bg-[#1d3b30]",
+    shades: [
+      {
+        id: "sage-1",
+        label: "Mint Mist",
+        labelUk: "М'ятний туман",
+        pageClass:
+          "bg-[#e3f2e8] text-[#1f3a2c] dark:bg-[#13261f] dark:text-[#e8f5ee]",
+        swatchClass: "bg-[#e3f2e8] dark:bg-[#13261f]",
+      },
+      {
+        id: "sage-2",
+        label: "Studio Sage",
+        labelUk: "Студійна шавлія",
+        pageClass:
+          "bg-[#a4d4b4] text-[#1f3a2c] dark:bg-[#1d3b30] dark:text-[#e8f5ee]",
+        swatchClass: "bg-[#a4d4b4] dark:bg-[#1d3b30]",
+      },
+      {
+        id: "sage-3",
+        label: "Eucalyptus",
+        labelUk: "Евкаліпт",
+        pageClass:
+          "bg-[#3d6b56] text-white dark:bg-[#102b22] dark:text-[#e8f5ee]",
+        swatchClass: "bg-[#3d6b56] dark:bg-[#102b22]",
+      },
+      {
+        id: "sage-4",
+        label: "Deep Pine",
+        labelUk: "Глибока хвоя",
+        pageClass:
+          "bg-[#1d3b2e] text-white dark:bg-[#0a1a15] dark:text-[#e8f5ee]",
+        swatchClass: "bg-[#1d3b2e] dark:bg-[#0a1a15]",
+      },
+    ],
+  },
+  {
+    id: "sand",
+    label: "Terracotta",
+    labelUk: "Теракота",
+    swatchClass: "bg-[#b96d40] dark:bg-[#4d2c1d]",
+    shades: [
+      {
+        id: "sand-1",
+        label: "Warm Canvas",
+        labelUk: "Тепле полотно",
+        pageClass:
+          "bg-[#fdf5f0] text-[#3b1c32] dark:bg-[#241914] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#fdf5f0] dark:bg-[#241914]",
+      },
+      {
+        id: "sand-2",
+        label: "Warm Clay",
+        labelUk: "Тепла глина",
+        pageClass:
+          "bg-[#e6c9b5] text-[#3b1c32] dark:bg-[#38241b] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#e6c9b5] dark:bg-[#38241b]",
+      },
+      {
+        id: "sand-3",
+        label: "Terracotta",
+        labelUk: "Теракота",
+        pageClass:
+          "bg-[#b96d40] text-white dark:bg-[#4d2c1d] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#b96d40] dark:bg-[#4d2c1d]",
+      },
+      {
+        id: "sand-4",
+        label: "Dark Espresso",
+        labelUk: "Темний еспресо",
+        pageClass:
+          "bg-[#5c321c] text-white dark:bg-[#1a110d] dark:text-[#f4eaec]",
+        swatchClass: "bg-[#5c321c] dark:bg-[#1a110d]",
+      },
+    ],
+  },
+];
+
+export const SERVICES_BG_SHADE_MAP: Record<
+  ServicesBgTheme,
+  ServicesBgShadeOption
+> = Object.fromEntries(
+  SERVICES_BG_FAMILIES.flatMap((fam) => fam.shades.map((s) => [s.id, s])),
+) as Record<ServicesBgTheme, ServicesBgShadeOption>;
+
+export const ALLOWED_SERVICES_BG_THEMES: ServicesBgTheme[] = Object.keys(
+  SERVICES_BG_SHADE_MAP,
+) as ServicesBgTheme[];
+
+export const MAX_SERVICE_SLIDES = 3;
+
+export const ALLOWED_SERVICE_ICONS: ServiceIconKey[] = [
+  "paintbrush",
+  "pentool",
+  "palette",
+  "frame",
+  "book",
+  "pencil",
+  "brush",
+  "canvas",
+];
+
+export interface ServiceSlideImage {
+  id: string;
+  url: string;
+  path: string;
+}
+
+export interface ServiceItemLocalized {
+  title: string;
+  description: string;
+}
+
+export interface ServiceItem {
+  id: string;
+  icon: ServiceIconKey;
+  custom_icon_url?: string | null;
+  custom_icon_path?: string | null;
+  slides: ServiceSlideImage[];
+  translations: Record<PublicLocale, ServiceItemLocalized>;
+}
+
+export interface ServicesPageLocalizedFields {
+  eyebrow: string;
+  heading: string;
+  cta_prompt: string;
+  cta_label: string;
+  seo_title: string;
+  seo_description: string;
+}
+
+export interface ServicesPageContent extends ServicesPageLocalizedFields {
+  cta_href: string;
+  bg_theme: ServicesBgTheme;
+  services: ServiceItem[];
+  translations: Record<PublicLocale, ServicesPageLocalizedFields>;
+}
+
+const DEFAULT_SERVICES_PAGE_TRANSLATIONS: Record<
+  PublicLocale,
+  ServicesPageLocalizedFields
+> = {
+  en: {
+    eyebrow: "Services",
+    heading: "For you",
+    cta_prompt: "...In that case, I invite you to contact me!",
+    cta_label: "CONTACT ME!",
+    seo_title: "",
+    seo_description: "",
+  },
+  uk: {
+    eyebrow: "Послуги",
+    heading: "Для вас",
+    cta_prompt: "...У такому разі запрошую зв'язатися зі мною!",
+    cta_label: "ЗВ'ЯЗАТИСЯ!",
+    seo_title: "",
+    seo_description: "",
+  },
+  pl: {
+    eyebrow: "Usługi",
+    heading: "Dla Ciebie",
+    cta_prompt: "...W takim razie zapraszam do kontaktu!",
+    cta_label: "SKONTAKTUJ SIĘ!",
+    seo_title: "",
+    seo_description: "",
+  },
+  ru: {
+    eyebrow: "Услуги",
+    heading: "Для вас",
+    cta_prompt: "...В таком случае приглашаю связаться со мной!",
+    cta_label: "СВЯЗАТЬСЯ!",
+    seo_title: "",
+    seo_description: "",
+  },
+};
+
+export const DEFAULT_SERVICE_ITEMS: ServiceItem[] = [
+  {
+    id: "service-painting",
+    icon: "paintbrush",
+    slides: [],
+    translations: {
+      en: {
+        title: "Painting",
+        description:
+          "A picture? Or maybe a custom portrait? How about one for the whole family? Or a painting that will fit into your home? I will paint anything you desire!",
+      },
+      uk: {
+        title: "Живопис",
+        description:
+          "Картина? Або, можливо, портрет на замовлення? Як щодо сімейного портрета? Чи картини, що ідеально доповнить ваш інтер'єр? Я напишу все, що ви побажаєте!",
+      },
+      pl: {
+        title: "Malarstwo",
+        description:
+          "Obraz? A może portret na zamówienie? Co powiesz na portret całej rodziny? Albo obraz idealnie dopasowany do Twojego wnętrza? Namaluję wszystko, czego zapragniesz!",
+      },
+      ru: {
+        title: "Живопись",
+        description:
+          "Картина? Или, может быть, портрет на заказ? Как насчёт портрета для всей семьи? Или картины, которая идеально впишется в ваш дом? Я напишу всё, что вы пожелаете!",
+      },
+    },
+  },
+  {
+    id: "service-illustration",
+    icon: "pentool",
+    slides: [],
+    translations: {
+      en: {
+        title: "Illustration",
+        description:
+          "If you have something you'd like to transfer from the world of imagination onto a piece of paper.",
+      },
+      uk: {
+        title: "Ілюстрація",
+        description:
+          "Якщо у вас є ідея, яку ви хочете перенести зі світу уяви на аркуш паперу.",
+      },
+      pl: {
+        title: "Ilustracja",
+        description:
+          "Jeśli masz coś, co chciałbyś przenieść ze świata wyobraźni na kartkę papieru.",
+      },
+      ru: {
+        title: "Иллюстрация",
+        description:
+          "Если у вас есть идея, которую вы хотите перенести из мира воображения на лист бумаги.",
+      },
+    },
+  },
+];
+
+export const DEFAULT_SERVICES_PAGE_CONTENT: ServicesPageContent = {
+  ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.en,
+  cta_href: "/contacts",
+  bg_theme: "berry-2",
+  services: DEFAULT_SERVICE_ITEMS.map((item) => ({
+    ...item,
+    slides: [...item.slides],
+    translations: {
+      en: { ...item.translations.en },
+      uk: { ...item.translations.uk },
+      pl: { ...item.translations.pl },
+      ru: { ...item.translations.ru },
+    },
+  })),
+  translations: {
+    en: { ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.en },
+    uk: { ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.uk },
+    pl: { ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.pl },
+    ru: { ...DEFAULT_SERVICES_PAGE_TRANSLATIONS.ru },
+  },
+};
+
+function sanitizeServicesPageFields(
+  raw: unknown,
+  fallback: ServicesPageLocalizedFields,
+): ServicesPageLocalizedFields {
+  const obj =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const pick = (key: keyof ServicesPageLocalizedFields) =>
+    typeof obj[key] === "string" && (obj[key] as string).trim()
+      ? (obj[key] as string).trim()
+      : fallback[key];
+
+  return {
+    eyebrow: pick("eyebrow"),
+    heading: pick("heading"),
+    cta_prompt: pick("cta_prompt"),
+    cta_label: pick("cta_label"),
+    seo_title: typeof obj.seo_title === "string" ? obj.seo_title.trim() : "",
+    seo_description:
+      typeof obj.seo_description === "string"
+        ? obj.seo_description.trim()
+        : "",
+  };
+}
+
+function sanitizeServiceItem(raw: unknown, index: number): ServiceItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  const id =
+    typeof obj.id === "string" && obj.id.trim()
+      ? obj.id.trim()
+      : `service-${index + 1}`;
+
+  const rawIcon = typeof obj.icon === "string" ? obj.icon : "paintbrush";
+  const icon: ServiceIconKey = ALLOWED_SERVICE_ICONS.includes(
+    rawIcon as ServiceIconKey,
+  )
+    ? (rawIcon as ServiceIconKey)
+    : "paintbrush";
+
+  const rawSlides = Array.isArray(obj.slides) ? obj.slides : [];
+  const slides: ServiceSlideImage[] = rawSlides
+    .map((s, sIdx) => {
+      if (!s || typeof s !== "object") return null;
+      const so = s as Record<string, unknown>;
+      const url = typeof so.url === "string" ? so.url.trim() : "";
+      const path = typeof so.path === "string" ? so.path.trim() : "";
+      if (!url) return null;
+      return {
+        id:
+          typeof so.id === "string" && so.id.trim()
+            ? so.id.trim()
+            : `slide-${sIdx + 1}`,
+        url,
+        path,
+      };
+    })
+    .filter((s): s is ServiceSlideImage => s !== null)
+    .slice(0, MAX_SERVICE_SLIDES);
+
+  const rawTranslations =
+    obj.translations && typeof obj.translations === "object"
+      ? (obj.translations as Record<string, unknown>)
+      : {};
+
+  const enRaw =
+    rawTranslations.en && typeof rawTranslations.en === "object"
+      ? (rawTranslations.en as Record<string, unknown>)
+      : {};
+  const enTitle =
+    typeof enRaw.title === "string" && enRaw.title.trim()
+      ? enRaw.title.trim()
+      : "New Service";
+  const enDesc =
+    typeof enRaw.description === "string" ? enRaw.description.trim() : "";
+
+  const translations = {} as Record<PublicLocale, ServiceItemLocalized>;
+  for (const loc of PUBLIC_LOCALES) {
+    const locObj =
+      rawTranslations[loc] && typeof rawTranslations[loc] === "object"
+        ? (rawTranslations[loc] as Record<string, unknown>)
+        : {};
+    translations[loc] = {
+      title:
+        typeof locObj.title === "string" && locObj.title.trim()
+          ? locObj.title.trim()
+          : loc === "en"
+            ? enTitle
+            : "",
+      description:
+        typeof locObj.description === "string"
+          ? locObj.description.trim()
+          : loc === "en"
+            ? enDesc
+            : "",
+    };
+  }
+
+  const custom_icon_url =
+    typeof obj.custom_icon_url === "string" && obj.custom_icon_url.trim()
+      ? obj.custom_icon_url.trim()
+      : null;
+  const custom_icon_path =
+    typeof obj.custom_icon_path === "string" && obj.custom_icon_path.trim()
+      ? obj.custom_icon_path.trim()
+      : null;
+
+  return { id, icon, custom_icon_url, custom_icon_path, slides, translations };
+}
+
+export function normalizeServicesPageContent(
+  raw?: unknown,
+): ServicesPageContent {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+
+  const allowedHrefs = new Set<string>(ALLOWED_CTA_ROUTES.map((r) => r.href));
+  const rawHref = typeof data.cta_href === "string" ? data.cta_href.trim() : "";
+
+  const rawTranslations =
+    data.translations && typeof data.translations === "object"
+      ? (data.translations as Record<string, unknown>)
+      : {};
+
+  const translations = {} as Record<PublicLocale, ServicesPageLocalizedFields>;
+  for (const loc of PUBLIC_LOCALES) {
+    translations[loc] = sanitizeServicesPageFields(
+      rawTranslations[loc],
+      DEFAULT_SERVICES_PAGE_TRANSLATIONS[loc],
+    );
+  }
+
+  let services: ServiceItem[];
+  if (Array.isArray(data.services)) {
+    const parsed = data.services
+      .map((item, idx) => sanitizeServiceItem(item, idx))
+      .filter((item): item is ServiceItem => item !== null);
+    services =
+      parsed.length > 0 ? parsed : DEFAULT_SERVICES_PAGE_CONTENT.services;
+  } else {
+    services = DEFAULT_SERVICES_PAGE_CONTENT.services;
+  }
+
+  const LEGACY_BG_MAP: Record<string, ServicesBgTheme> = {
+    primary: "berry-2",
+    background: "sand-1",
+    secondary: "sage-2",
+    accent: "sand-2",
+    muted: "plum-1",
+    wine: "berry-3",
+    charcoal: "plum-4",
+    slate: "plum-3",
+    cream: "sand-1",
+  };
+  const rawBgTheme =
+    typeof data.bg_theme === "string" ? data.bg_theme.trim() : "berry-2";
+  const bg_theme: ServicesBgTheme = ALLOWED_SERVICES_BG_THEMES.includes(
+    rawBgTheme as ServicesBgTheme,
+  )
+    ? (rawBgTheme as ServicesBgTheme)
+    : LEGACY_BG_MAP[rawBgTheme] || "berry-2";
+
+  return {
+    ...translations.en,
+    cta_href: allowedHrefs.has(rawHref)
+      ? rawHref
+      : DEFAULT_SERVICES_PAGE_CONTENT.cta_href,
+    bg_theme,
+    services,
+    translations,
+  };
+}
+
+export function resolveServicesPageLocale(
+  content: ServicesPageContent,
+  locale: PublicLocale,
+): ServicesPageLocalizedFields {
+  const en = content.translations.en;
+  const target = content.translations[locale];
+  if (!target || locale === "en") return en;
+
+  return {
+    eyebrow: target.eyebrow || en.eyebrow,
+    heading: target.heading || en.heading,
+    cta_prompt: target.cta_prompt || en.cta_prompt,
+    cta_label: target.cta_label || en.cta_label,
+    seo_title: target.seo_title || en.seo_title,
+    seo_description: target.seo_description || en.seo_description,
+  };
+}
+
+export function resolveServiceItemLocale(
+  item: ServiceItem,
+  locale: PublicLocale,
+): ServiceItemLocalized {
+  const en = item.translations.en;
+  const target = item.translations[locale];
+  if (!target || locale === "en") return en;
+
+  return {
+    title: target.title || en.title,
+    description: target.description || en.description,
+  };
+}
